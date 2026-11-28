@@ -821,8 +821,8 @@ function faixaCobranca(tn){
     if(d>=0)return `<p class="faixa${d<=7?' faixa-pg':''}">${d===0?'Seu teste grátis termina hoje.':'Faltam '+d+(d===1?' dia':' dias')+' do seu teste grátis (até '+esc(fd(a.vencimento))+').'}${d<=7?' Escolha um plano para continuar. ':' '}${d<=7?btn:''}</p>`;
     return `<p class="faixa faixa-pg">Seu período de teste terminou há ${atraso(-d)}.${susp} ${btn}</p>`;
   }
-  if(a.status==='vencida'||d<0)return `<p class="faixa faixa-pg">A mensalidade venceu há ${atraso(-d)}. Pague para manter tudo funcionando.${susp} ${btn}</p>`;
-  if(d<=3)return `<p class="faixa faixa-pg">A mensalidade vence ${quando(d)} (${esc(fd(a.vencimento))}). ${btn}</p>`;
+  if(a.status==='vencida'||d<0)return `<p class="faixa faixa-pg">O plano venceu há ${atraso(-d)}. Pague para manter tudo funcionando.${susp} ${btn}</p>`;
+  if(d<=3)return `<p class="faixa faixa-pg">O plano vence ${quando(d)} (${esc(fd(a.vencimento))}). ${btn}</p>`;
   return '';
 }
 function render(){

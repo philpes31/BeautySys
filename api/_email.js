@@ -47,12 +47,12 @@ function montar(item, site) {
       corpo = '<p>Olá! O teste do salão <b>' + nome + '</b> terminou. Seus dados estão guardados. Para continuar, escolha um plano e pague a primeira mensalidade (Pix ou cartão).</p>';
       botao = { url: irSalao.url, texto: 'Escolher meu plano' }; break;
     case 'vence':
-      assunto = dias === 0 ? 'A mensalidade do Agendio vence hoje' : 'A mensalidade do Agendio vence em ' + dias + ' dias'; titulo = assunto;
-      corpo = '<p>Olá! A mensalidade do salão <b>' + nome + '</b> no valor de <b>' + esc(brl(d.valor)) + '</b> vence em <b>' + esc(dataBr(d.vencimento)) + '</b>.</p><p>Para pagar: abra <b>Mais &gt; Salão &gt; Assinatura</b> e toque em <b>Pagar agora</b>. Se você ativou o débito automático, não precisa fazer nada.</p>';
+      assunto = dias === 0 ? 'Seu plano do Agendio vence hoje' : 'Seu plano do Agendio vence em ' + dias + ' dias'; titulo = assunto;
+      corpo = '<p>Olá! O plano do salão <b>' + nome + '</b> vence em <b>' + esc(dataBr(d.vencimento)) + '</b>. Para renovar, o valor é <b>' + esc(brl(d.valor)) + '</b>.</p><p>Para pagar: abra <b>Mais &gt; Salão &gt; Assinatura</b> e toque em <b>Pagar agora</b>. Se você ativou o débito automático, não precisa fazer nada.</p>';
       botao = { url: irSalao.url, texto: 'Pagar agora' }; break;
     case 'atraso':
-      assunto = 'A mensalidade do Agendio está atrasada'; titulo = assunto;
-      corpo = '<p>Olá! A mensalidade do salão <b>' + nome + '</b> (' + esc(brl(d.valor)) + ', venceu em ' + esc(dataBr(d.vencimento)) + ') está em aberto há <b>' + dias + (dias === 1 ? ' dia' : ' dias') + '</b>.</p>'
+      assunto = 'O plano do Agendio está atrasado'; titulo = assunto;
+      corpo = '<p>Olá! O plano do salão <b>' + nome + '</b> (' + esc(brl(d.valor)) + ', venceu em ' + esc(dataBr(d.vencimento)) + ') está em aberto há <b>' + dias + (dias === 1 ? ' dia' : ' dias') + '</b>.</p>'
         + (d.bloqueio_em ? '<p>Se não for paga até <b>' + esc(dataBr(d.bloqueio_em)) + '</b>, o acesso ao sistema será suspenso. Ele volta assim que o pagamento for confirmado.</p>' : '')
         + '<p>Para regularizar: <b>Mais &gt; Salão &gt; Assinatura &gt; Pagar agora</b> (Pix ou cartão). Se já pagou, desconsidere este aviso.</p>';
       botao = { url: irSalao.url, texto: 'Pagar agora' }; break;
