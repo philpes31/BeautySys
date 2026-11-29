@@ -672,6 +672,7 @@ const mesesDe=()=>[...new Set(S.atend.flatMap(a=>plano(a).map(p=>p.mes)))].filte
 const parcMes=(a,m)=>{const p=m?plano(a).filter(x=>x.mes===m&&x.de>1):[];return p.length?`<div class="muted num">Parcela ${p[0].n} de ${p[0].de} neste mês: ${brl(p.reduce((s,x)=>s+x.valor,0))}</div>`:''};
 
 const pagTxt=a=>{
+  if(a.pagamentos&&a.pagamentos.length>1)return a.pagamentos.map(x=>x.forma+' '+brl(x.valor)).join(' + ');
   if(a.pagamento!=='Cartão de crédito')return a.pagamento||'';
   const n=PARC(a.parcelas);
   return n>1?`Cartão de crédito em ${n}x de ${brl((Number(a.valor)||0)/n)}`:'Cartão de crédito em 1x';
@@ -683,7 +684,7 @@ const STATUS_OK=['agendado','confirmado','cancelado','faltou'],STATUS_ROT={agend
 const inativo=a=>a.status==='cancelado'||a.status==='faltou';
 const procTxt=a=>(a.procedimento||'')+(a.procedimento2?' + '+a.procedimento2:'');
 const rowA=r=>({itens:Array.isArray(r.itens)?r.itens.filter(x=>x&&x.nome).map(x=>({nome:String(x.nome),valor:Number(x.valor)||0})):[],taxaAg:Number(r.taxa_valor)||0,taxaPaga:!!r.taxa_paga,gorjeta:Number(r.gorjeta)||0,sala:r.sala||'',fila:r.fila||'',filaEm:r.fila_em||'',token:r.token_cliente||'',cancCli:!!r.cancelado_pela_cliente,remarcadoEm:r.remarcado_em||'',id:r.id,clienteId:r.cliente_id,data:r.data,procedimento:r.procedimento||'',procedimento2:r.procedimento2||'',procTxt:(r.procedimento||'')+(r.procedimento2?' + '+r.procedimento2:''),profissional:r.profissional||'',
-  hora:String(r.hora||'').slice(0,5),valor:Number(r.valor)||0,pagamento:r.pagamento||'',parcelas:PARC(r.parcelas),gastoProdutos:Number(r.gasto_produtos)||0,taxaMaquina:Number(r.taxa_maquina)||0,retorno:r.retorno||'',obs:r.obs||'',duracao:Math.min(720,Math.max(5,Number(r.duracao)||60)),status:STATUS_OK.includes(r.status)?r.status:'agendado',valor2:Math.max(0,Number(r.valor2)||0),pago:r.pago!==false,pagoEm:r.pago_em||''});
+  hora:String(r.hora||'').slice(0,5),valor:Number(r.valor)||0,pagamento:r.pagamento||'',pagamentos:Array.isArray(r.pagamentos)&&r.pagamentos.length>1?r.pagamentos.map(x=>({forma:String(x.forma||''),valor:Number(x.valor)||0})):null,parcelas:PARC(r.parcelas),gastoProdutos:Number(r.gasto_produtos)||0,taxaMaquina:Number(r.taxa_maquina)||0,retorno:r.retorno||'',obs:r.obs||'',duracao:Math.min(720,Math.max(5,Number(r.duracao)||60)),status:STATUS_OK.includes(r.status)?r.status:'agendado',valor2:Math.max(0,Number(r.valor2)||0),pago:r.pago!==false,pagoEm:r.pago_em||''});
 const CATS=['Anúncio Instagram','Água','Internet','Produtos de limpeza','Luz','Manutenção','Aluguel','Condomínio','Outros'];
 const rowD=r=>({id:r.id,data:r.data,categoria:r.categoria||'Outros',descricao:r.descricao||'',valor:Number(r.valor)||0});
 const gastosDoMes=m=>m?S.gastos.filter(g=>String(g.data).startsWith(m)):S.gastos;
@@ -3357,8 +3358,10 @@ function formAtend(id,clienteId,data){
   <select id="a-pago" name="pago" class="atx-oculto" tabindex="-1" aria-hidden="true"><option value="1" ${pagoSel?'selected':''}>Sim, já foi pago</option><option value="0" ${pagoSel?'':'selected'}>Ainda não pago</option></select>
   <div class="atx-seg" id="atx-pago" role="group" aria-label="Pagamento"><button type="button" data-v="1" aria-pressed="${pagoSel}">Já foi pago</button><button type="button" data-v="0" aria-pressed="${!pagoSel}">Pagar depois</button></div>
   <div id="a-pag-wrap" ${pagoSel?'':'hidden'}>
-    <select id="a-pag" name="pagamento" class="atx-oculto" tabindex="-1" aria-hidden="true"><option value="">—</option>${pags.map(p=>`<option ${p===a.pagamento?'selected':''}>${p}</option>`).join('')}</select>
-    <div class="chips" id="atx-forma" role="group" aria-label="Forma de pagamento" style="margin-top:10px"></div></div>
+    <select id="a-pag" name="pagamento" class="atx-oculto" tabindex="-1" aria-hidden="true" data-sel="${esc(JSON.stringify(a.pagamentos&&a.pagamentos.length>1?a.pagamentos.map(x=>x.forma):(a.pagamento?[a.pagamento]:[])))}" data-pv="${esc(JSON.stringify(a.pagamentos&&a.pagamentos.length>1?Object.fromEntries(a.pagamentos.map(x=>[x.forma,x.valor])):{}))}"><option value="">—</option>${pags.map(p=>`<option ${p===a.pagamento?'selected':''}>${p}</option>`).join('')}</select>
+    <div class="chips" id="atx-forma" role="group" aria-label="Forma de pagamento" style="margin-top:10px"></div>
+    <p class="muted" style="margin:6px 0 0">Pode escolher mais de uma, se a cliente pagar parte em cada forma.</p>
+    <div id="atx-pv" style="margin-top:8px" hidden></div></div>
   <div id="a-parc-wrap" ${credito?'':'hidden'}><label for="a-parc">Parcelas</label><select id="a-parc" name="parcelas">${Array.from({length:12},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===parcSel?'selected':''}>${n}x</option>`).join('')}</select><div id="a-parc-info" class="muted num"></div></div>
   <div id="a-taxa-wrap" ${cartao?'':'hidden'}><label for="a-taxa">Taxa da máquina (R$)</label><input id="a-taxa" name="taxaMaquina" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(a.taxaMaquina||'')}"></div>
   <details class="atx-mais" ${id&&(a.gorjeta||a.gastoProdutos||a.retorno||a.obs||a.sala)?'open':''}><summary>Mais opções</summary>
@@ -3386,13 +3389,14 @@ function atualizaEstq(auto){
   $('a-estq-txt').textContent=`Ficha técnica de ${pr.value}: ${itens.map(x=>x.p.nome).join(', ')}. Custo estimado de produtos: ${brl(custo)}.`;
   if(auto&&(campo.value===''||campo.dataset.auto==='1')){campo.value=custo>0?custo:'';campo.dataset.auto='1';atualizaParc()}
 }
+const selPag=()=>{const e=$('a-pag');if(!e)return [];try{const v=JSON.parse(e.dataset.sel||'[]');return Array.isArray(v)?v:[]}catch(x){return e.value?[e.value]:[]}};
 const exVals=()=>[...document.querySelectorAll('.atx-xvi')].map(i=>({nome:i.dataset.n,valor:Number(i.value)||0}));
 function atualizaParc(){
   const pag=$('a-pag'),w=$('a-parc-wrap');if(!pag||!w)return;
   const pg=$('a-pago')?$('a-pago').value==='1':true,p2=$('a-proc2')?$('a-proc2').value:'';
   $('a-pag-wrap').hidden=!pg;$('a-val2-wrap').hidden=!p2;
   const lv=$('a-val-l');if(lv)lv.textContent=p2?'Valor do 1º procedimento (R$)':'Valor (R$)';
-  const cred=pg&&pag.value==='Cartão de crédito',cartao=pg&&(cred||pag.value==='Cartão de débito');
+  const sel=selPag(),cred=pg&&sel.length===1&&sel[0]==='Cartão de crédito',cartao=pg&&sel.some(x=>x==='Cartão de crédito'||x==='Cartão de débito');
   w.hidden=!cred;$('a-taxa-wrap').hidden=!cartao;
   const v2=p2?(Number($('a-val2').value)||0):0,xs=exVals(),pcs=[Number($('a-val').value)||0,...(p2?[v2]:[]),...xs.map(x=>x.valor)],v=pcs.reduce((t,x)=>t+x,0),n=PARC($('a-parc').value);
   $('a-total').innerHTML=pcs.length>1?`Total do atendimento: <b>${brl(v)}</b> (${pcs.map(brl).join(' + ')})`:'';
@@ -3448,7 +3452,24 @@ function atUi(){
   }
   function pPag(){
     [...g('atx-pago').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===pg.value)));
-    g('atx-forma').innerHTML=[...fp.options].filter(o=>o.value).map(o=>`<button type="button" class="atx-chip" data-forma="${esc(o.value)}" aria-pressed="${o.value===fp.value}">${esc(o.value)}</button>`).join('');
+    const sel=selPag();
+    g('atx-forma').innerHTML=[...fp.options].filter(o=>o.value).map(o=>`<button type="button" class="atx-chip" data-forma="${esc(o.value)}" aria-pressed="${sel.includes(o.value)}">${esc(o.value)}</button>`).join('');
+    const pv=g('atx-pv');if(!pv)return;
+    if(sel.length<2){pv.hidden=true;pv.innerHTML='';pv.dataset.k='';return}
+    const k=sel.join('|');
+    if(pv.dataset.k!==k){
+      let mapa={};try{mapa=JSON.parse(fp.dataset.pv||'{}')||{}}catch(e){}
+      pv.querySelectorAll('.atx-pvi').forEach(i=>{mapa[i.dataset.f]=i.value});fp.dataset.pv=JSON.stringify(mapa);
+      pv.dataset.k=k;
+      pv.innerHTML='<label>Quanto foi pago em cada forma (R$)</label>'+sel.map(x=>`<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span style="flex:1">${esc(x)}</span><input class="atx-pvi" data-f="${esc(x)}" type="number" step="0.01" min="0" inputmode="decimal" style="max-width:150px" value="${mapa[x]!==undefined&&mapa[x]!==''?esc(mapa[x]):''}" aria-label="Valor pago em ${esc(x)} (R$)"></div>`).join('')+'<div id="atx-pvs" class="muted num"></div>';
+    }
+    pv.hidden=false;pSomaPag();
+  }
+  function pSomaPag(){
+    const e=g('atx-pvs');if(!e)return;
+    const tot=(Number(g('a-val').value)||0)+(sp2&&sp2.value?(Number(g('a-val2').value)||0):0)+exVals().reduce((t,x)=>t+x.valor,0);
+    const som=[...f.querySelectorAll('.atx-pvi')].reduce((t,i)=>t+(Number(i.value)||0),0),dif=Math.round((tot-som)*100)/100;
+    e.textContent=dif===0?'Soma: '+brl(som)+' (confere com o total)':dif>0?'Soma: '+brl(som)+' · faltam '+brl(dif)+' para fechar '+brl(tot):'Soma: '+brl(som)+' · passou '+brl(-dif)+' do total de '+brl(tot);
   }
   function pResumo(){
     const n=nomesSel().length,v=(Number(g('a-val').value)||0)+(sp2&&sp2.value?(Number(g('a-val2').value)||0):0)+exVals().reduce((t,x)=>t+x.valor,0),dur=Number(g('a-dur').value)||0,h=hr.value;
@@ -3478,27 +3499,37 @@ function atUi(){
     if(b.dataset.prof!==undefined){pf.value=b.dataset.prof;ch(pf);pProfs();pHoras();return}
     if(b.closest('#atx-taxa')){const h=g('a-taxag');h.value=b.dataset.t;[...g('atx-taxa').children].forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.t===h.value)));g('a-taxagv-wrap').hidden=h.value==='nao';const iv=g('a-taxagv');if(h.value!=='nao'&&!(Number(iv.value)>0)){const c=Number(String((msgsSalvas()._taxa)||'').replace(/[^\d,.]/g,'').replace(',','.'));if(c>0)iv.value=c}return}
     if(b.closest('#atx-pago')){pg.value=b.dataset.v;ch(pg);setTimeout(pPag,0);return}
-    if(b.dataset.forma){fp.value=fp.value===b.dataset.forma?'':b.dataset.forma;ch(fp);setTimeout(pPag,0);return}
+    if(b.dataset.forma){const v=b.dataset.forma,ex=[FIADO,CP_PAG];let s2=selPag();
+      if(s2.includes(v))s2=s2.filter(x=>x!==v);else s2=(ex.includes(v)||s2.some(x=>ex.includes(x)))?[v]:[...s2,v].slice(0,5);
+      fp.dataset.sel=JSON.stringify(s2);fp.value=s2.length===1?s2[0]:'';ch(fp);setTimeout(pPag,0);return}
   });
-  f.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('atx-xvi')){const x=EX[+e.target.dataset.i];if(x)x.valor=Number(e.target.value)||0}setTimeout(pResumo,0)});
+  f.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('atx-pvi'))pSomaPag();if(e.target.classList&&e.target.classList.contains('atx-xvi')){const x=EX[+e.target.dataset.i];if(x)x.valor=Number(e.target.value)||0}setTimeout(pResumo,0)});
   f.addEventListener('change',()=>setTimeout(()=>{pServs();pHoras();pDias();pPag();pResumo()},0));
   pCli();pProfs();tudo();
 }
 async function salvarAtend(id,d){
   if(!d.clienteId)throw erroUi('Escolha a cliente.');
   if(!String(d.procedimento||'').trim())throw erroUi('Escolha pelo menos um serviço.');
-  const pago=d.pago!=='0',pagForma=pago?(d.pagamento||''):'',cred=pagForma==='Cartão de crédito',cartao=cred||pagForma==='Cartão de débito';
+  const pago=d.pago!=='0',selP=pago?selPag():[],dividido=selP.length>1,pagForma=pago?(dividido?selP.join(' + '):(d.pagamento||'')):'',cred=pagForma==='Cartão de crédito',cartao=cred||pagForma==='Cartão de débito'||(dividido&&selP.some(x=>x==='Cartão de crédito'||x==='Cartão de débito'));
   const xs=String(d.procedimento2||'').trim()?[...document.querySelectorAll('.atx-xvi')].map(i=>({nome:i.dataset.n,valor:din(i.value)})):[];
   const v2b=String(d.procedimento2||'').trim()?din(d.valor2):0,v2=Math.round((v2b+xs.reduce((t,x)=>t+x.valor,0))*100)/100,v1=din(d.valor);
   /* Cupom: confere o desconto antes de gravar; o uso só é registrado depois que o atendimento salvou. */
   let cupDesc=0,cupCod='';const cupom=id?'':String(d.cupom||'').trim();
   if(cupom){const c=await vdChama('promo_aplicar',{p_codigo:cupom,p_base:v1+v2,p_apenas_ver:true});cupDesc=Math.min(v1+v2,Number(c.desconto)||0);cupCod=c.codigo||cupom}
   const tot=Math.max(0,v1+v2-cupDesc);
+  let partesPag=null;
+  if(dividido){
+    partesPag=selP.map(f2=>{const i=[...document.querySelectorAll('.atx-pvi')].find(x=>x.dataset.f===f2);return {forma:f2,valor:i?din(i.value):0}});
+    if(partesPag.some(x=>!(x.valor>0)))throw erroUi('Informe quanto foi pago em cada forma de pagamento, ou deixe só uma forma.');
+    const som=Math.round(partesPag.reduce((t,x)=>t+x.valor,0)*100)/100;
+    if(Math.abs(som-tot)>0.009)throw erroUi('A soma das formas de pagamento ('+brl(som)+') precisa ser igual ao total ('+brl(tot)+').');
+  }
   const o={cliente_id:d.clienteId,data:d.data,procedimento:d.procedimento.trim(),profissional:(d.profissional||profPadrao()||PROF).trim(),
     valor:tot,pagamento:pagForma,parcelas:cred?PARC(d.parcelas):1,gasto_produtos:din(d.gastoProdutos),taxa_maquina:cartao?din(d.taxaMaquina):0,retorno:d.retorno||null,obs:((d.obs||'').trim()+(cupDesc>0?((d.obs||'').trim()?' ':'')+'(cupom '+cupCod+': −'+brl(cupDesc)+')':'')).trim()};
   if(!S.semEst)o.hora=d.hora||null;
   if(!S.semProc2)o.procedimento2=[String(d.procedimento2||'').trim(),...xs.map(x=>x.nome)].filter(Boolean).join(' + ').slice(0,400);
   const antes=id&&S.atendTodos.find(x=>x.id===id);
+  if(!S.semPags&&(partesPag||(antes&&antes.pagamentos)))o.pagamentos=partesPag;
   if(!S.semPago){o.valor2=Math.min(v2,tot);o.pago=pago;o.pago_em=pago?((antes&&antes.pago&&antes.pagoEm)||(String(d.data)>hoje()?d.data:hoje())):null}
   if(!S.semDur)o.duracao=Math.min(720,Math.max(5,Math.round(Number(d.duracao)||60)));
   if(!id&&!S.semStatus)o.status='agendado';
@@ -3517,6 +3548,7 @@ async function salvarAtend(id,d){
     delete o.hora;r=await grava(o);S.semHora=true;
   }
   if(r.error&&/taxa_(valor|paga)/i.test(String(r.error.message||''))&&o.taxa_valor!==undefined){const quis=o.taxa_valor>0;delete o.taxa_valor;delete o.taxa_paga;S.semTaxaAg=true;if(quis)throw erroUi('Para guardar a taxa de agendamento, rode o arquivo 73-taxa-agendamento.sql (ou o agendio-TUDO.sql) no Supabase.');r=await grava(o)}
+  if(r.error&&/pagamentos/i.test(String(r.error.message||''))&&o.pagamentos!==undefined){const quis=!!o.pagamentos;delete o.pagamentos;S.semPags=true;if(quis)throw erroUi('Para dividir o pagamento em mais de uma forma, rode o arquivo 79-pagamento-dividido.sql (ou o agendio-TUDO.sql) no Supabase.');r=await grava(o)}
   if(r.error&&/itens/i.test(String(r.error.message||''))&&o.itens!==undefined){const quis=o.itens.length>0;delete o.itens;S.semItens=true;if(quis)throw erroUi('Para usar 3 ou mais serviços, rode o arquivo 74-varios-servicos.sql (ou o agendio-TUDO.sql) no Supabase.');r=await grava(o)}
   if(r.error&&/gorjeta/i.test(String(r.error.message||''))&&o.gorjeta!==undefined){delete o.gorjeta;if(Number(d.gorjeta)>0)throw erroUi('Para registrar gorjeta, rode o arquivo 63-email-cliente-gorjeta.sql (ou o agendio-TUDO.sql) no Supabase.');r=await grava(o)}
   if(r.error&&/\bsala\b/i.test(String(r.error.message||''))&&o.sala!==undefined){delete o.sala;if(o.sala===undefined&&(d.sala||'')!=='')throw erroUi('Para usar salas, rode o arquivo 61-salas.sql (ou o agendio-TUDO.sql) no Supabase.');r=await grava(o)}
@@ -5023,7 +5055,7 @@ function relDia(){
   const feitos=S.atend.filter(a=>a.data===d),caixa=S.atend.filter(a=>!aberto(a)&&f(a)&&a.pagamento!==CP_PAG),pend=feitos.filter(aberto),
     contas=S.gastos.filter(g=>g.data===d),custos=feitos.reduce((x,a)=>x+desp(a),0),
     cpd=cpDia(d),vdd=vdDia(d),rec=soma(caixa)+cpd.t+vdd.t,dContas=soma(contas),saldo=rec-dContas-custos;
-  const porForma={};caixa.forEach(a=>{const k=a.pagamento||'Sem forma informada';porForma[k]=(porForma[k]||0)+(Number(a.valor)||0)});
+  const porForma={};caixa.forEach(a=>{if(a.pagamentos&&a.pagamentos.length>1){a.pagamentos.forEach(x=>{porForma[x.forma]=(porForma[x.forma]||0)+x.valor});return}const k=a.pagamento||'Sem forma informada';porForma[k]=(porForma[k]||0)+(Number(a.valor)||0)});
   Object.entries(cpd.porForma).forEach(([k,v])=>{porForma[k]=(porForma[k]||0)+v});
   Object.entries(vdd.porForma).forEach(([k,v])=>{porForma[k]=(porForma[k]||0)+v});
   const formas=Object.entries(porForma).sort((x,y)=>y[1]-x[1]);
