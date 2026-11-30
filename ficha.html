@@ -67,6 +67,7 @@ async function rpc(nome,args){
 function topo(d){return '<header>'+(d&&d.logo&&/^(data:image\/(png|jpeg|webp);base64,|https:\/\/)/.test(d.logo)?'<img class="logo" src="'+esc(d.logo)+'" alt="">':'')+'<h1>'+esc(d&&d.salao||'Ficha de anamnese')+'</h1></header>'}
 function pare(msg){A.innerHTML='<header><h1>Ficha de anamnese</h1></header><div class="fim"><h2>Não foi possível abrir</h2><p>'+esc(msg)+'</p></div>'}
 function monta(d){
+  if(Array.isArray(d.perguntas)&&d.perguntas.length)PERG=d.perguntas.map(function(q){return [String(q.id),String(q.texto)]});
   cor(d.cor);document.title='Ficha de anamnese · '+(d.salao||'');
   var nome=d.cliente?', '+esc(d.cliente):'';
   A.innerHTML=topo(d)+'<p class="sub">Olá'+nome+'! Preencha sua ficha antes do atendimento. Leva cerca de 1 minuto.</p>'+
