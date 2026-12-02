@@ -1,4 +1,4 @@
-Contact: mailto:aviso@agendio.tec.br
+Contact: mailto:contato@agendio.tec.br
 Expires: 2027-12-02T00:00:00.000Z
 Preferred-Languages: pt, en
 Canonical: https://www.agendio.tec.br/.well-known/security.txt
