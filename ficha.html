@@ -92,7 +92,8 @@ function monta(d){
     var resp={};PERG.forEach(function(p){var r=document.querySelector('input[name=p_'+p[0]+']:checked');resp[p[0]]=r&&r.value==='sim'?'sim':'nao'});
     b.disabled=true;b.textContent='Enviando…';
     try{
-      await rpc('publico_ficha_enviar',{p_slug:SLUG,p_token:TOKEN,p_respostas:resp,p_obs:document.getElementById('o').value.trim(),p_consentimento:true,p_assinatura:cv.toDataURL('image/png')});
+      var rs=await rpc('publico_ficha_enviar',{p_slug:SLUG,p_token:TOKEN,p_respostas:resp,p_obs:document.getElementById('o').value.trim(),p_consentimento:true,p_assinatura:cv.toDataURL('image/png')});
+      if(rs&&rs.erro)throw new Error(rs.erro);
       A.innerHTML=topo(d)+'<div class="fim"><h2>Ficha enviada!</h2><p>Obrigada'+nome+'. O salão já recebeu a sua ficha. Pode fechar esta página.</p></div>';
       window.scrollTo(0,0);
     }catch(e){er.textContent=e.message||'Não foi possível enviar. Tente de novo.';b.disabled=false;b.textContent='Enviar ficha'}
@@ -100,7 +101,7 @@ function monta(d){
 }
 (async function(){
   if(!SLUG||!/^[a-f0-9]{32,64}$/.test(TOKEN)){pare('Este link está incompleto. Peça um novo link ao salão.');return}
-  try{monta(await rpc('publico_ficha_ler',{p_slug:SLUG,p_token:TOKEN}))}catch(e){pare(e.message||'Link inválido ou expirado. Peça um novo link ao salão.')}
+  try{var d0=await rpc('publico_ficha_ler',{p_slug:SLUG,p_token:TOKEN});if(d0&&d0.erro)throw new Error(d0.erro);monta(d0)}catch(e){pare(e.message||'Link inválido ou expirado. Peça um novo link ao salão.')}
 })();
 })();
 </script>
