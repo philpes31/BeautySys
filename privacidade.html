@@ -135,9 +135,18 @@ a{color:var(--cobre)}
 <p>Podemos atualizar este texto. Quando houver mudança importante, avisaremos no sistema. A data de atualização fica no topo da página.</p>
 
 <h2>14. Contato</h2>
-<p>Para falar sobre privacidade ou exercer seus direitos, use o <b>suporte dentro do sistema</b> (Salão &gt; Suporte) ou escreva para <a href="mailto:contato@agendio.tec.br">contato@agendio.tec.br</a>. Quem ainda não tem conta pode pedir pelo salão que atende, como explicado na seção 10.</p>
+<p>Para falar sobre privacidade ou exercer seus direitos, use o <b>suporte dentro do sistema</b> (Salão &gt; Suporte) ou escreva para <a data-email href="mailto:contato@agendio.tec.br">contato@agendio.tec.br</a>. Quem ainda não tem conta pode pedir pelo salão que atende, como explicado na seção 10.</p>
 
-<p class="fim">Agendio · CNPJ nº 56.004.665/0001-28 · agenda e gestão para beleza e estética · <a href="/">www.agendio.tec.br</a> · <a href="/legal">Informações legais</a></p>
+<p class="fim">Agendio · CNPJ nº <span data-cnpj>56.004.665/0001-28</span> · agenda e gestão para beleza e estética · <a href="/">www.agendio.tec.br</a> · <a href="/legal">Informações legais</a></p>
 </main>
+<script src="/config.js"></script>
+<script>
+(function(){var C=window.SALAO_CONFIG;if(!C||!C.url)return;
+fetch(C.url+'/rest/v1/rpc/publico_site',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.anonKey,Authorization:'Bearer '+C.anonKey},body:'{}'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+var c=j&&j.config;if(!c)return;
+if(/^[^@\s<>"']+@[^@\s<>"']+\.[^@\s<>"']+$/.test(c.email||'')){document.querySelectorAll('[data-email]').forEach(function(a){a.textContent=c.email;a.setAttribute('href','mailto:'+c.email)})}
+var n=String(c.cnpj||'').replace(/\D/g,'');if(n.length===14){var f=n.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');document.querySelectorAll('[data-cnpj]').forEach(function(e){e.textContent=f})}
+}).catch(function(){})})();
+</script>
 </body>
 </html>

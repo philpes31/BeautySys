@@ -46,7 +46,7 @@ a{color:var(--cobre)}
 <p class="data">Atualizada em 2 de dezembro de 2026.</p>
 <div class="resumo"><p><b>Em resumo:</b> a Lei Geral de Proteção de Dados (Lei nº 13.709/2018) garante que você controle seus dados pessoais. Aqui está como isso funciona no Agendio.</p></div>
 <h2>Quem é quem</h2>
-<p>Sobre os dados do salão e de quem usa o sistema (cadastro, equipe, assinatura), o <b>Agendio</b> (CNPJ nº 56.004.665/0001-28) é o controlador. Sobre os dados das clientes do salão (cadastro, atendimentos, fotos, fichas de anamnese), quem decide é o <b>salão</b>, e o Agendio atua como operador, tratando esses dados só para o sistema funcionar.</p>
+<p>Sobre os dados do salão e de quem usa o sistema (cadastro, equipe, assinatura), o <b>Agendio</b> (CNPJ nº <span data-cnpj>56.004.665/0001-28</span>) é o controlador. Sobre os dados das clientes do salão (cadastro, atendimentos, fotos, fichas de anamnese), quem decide é o <b>salão</b>, e o Agendio atua como operador, tratando esses dados só para o sistema funcionar.</p>
 <h2>Seus direitos</h2>
 <ul><li>confirmar se tratamos seus dados;</li><li>acessar e corrigir seus dados;</li><li>pedir anonimização ou eliminação;</li><li>pedir portabilidade;</li><li>saber com quem compartilhamos;</li><li>revogar o consentimento, quando ele for a base do tratamento.</li></ul>
 <h2>Como exercer</h2>
@@ -57,9 +57,18 @@ a{color:var(--cobre)}
 <h2>Ficha de anamnese e dados de saúde</h2>
 <p>Dados de saúde são dados sensíveis. A ficha só é guardada com o aceite do termo e a assinatura da cliente, e fica disponível apenas para o salão que atende. O salão escolhe as perguntas da ficha e pode excluir uma ficha a qualquer momento.</p>
 <h2>Contato</h2>
-<p>Por e-mail, em <a href="mailto:contato@agendio.tec.br">contato@agendio.tec.br</a>, pelo <b>suporte dentro do sistema</b> (Salão &gt; Suporte) ou por mensagem direta no Instagram <a href="https://www.instagram.com/agendiosys" rel="noopener">@agendiosys</a>.</p>
+<p>Por e-mail, em <a data-email href="mailto:contato@agendio.tec.br">contato@agendio.tec.br</a>, pelo <b>suporte dentro do sistema</b> (Salão &gt; Suporte) ou por mensagem direta no Instagram <a href="https://www.instagram.com/agendiosys" rel="noopener">@agendiosys</a>.</p>
 <p>Veja também a <a href="/privacidade">Política de Privacidade</a>, com todos os detalhes.</p>
-<p class="fim">Agendio · CNPJ nº 56.004.665/0001-28 · agenda e gestão para beleza e estética · <a href="/">www.agendio.tec.br</a> · <a href="/legal">Informações legais</a></p>
+<p class="fim">Agendio · CNPJ nº <span data-cnpj>56.004.665/0001-28</span> · agenda e gestão para beleza e estética · <a href="/">www.agendio.tec.br</a> · <a href="/legal">Informações legais</a></p>
 </main>
+<script src="/config.js"></script>
+<script>
+(function(){var C=window.SALAO_CONFIG;if(!C||!C.url)return;
+fetch(C.url+'/rest/v1/rpc/publico_site',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.anonKey,Authorization:'Bearer '+C.anonKey},body:'{}'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+var c=j&&j.config;if(!c)return;
+if(/^[^@\s<>"']+@[^@\s<>"']+\.[^@\s<>"']+$/.test(c.email||'')){document.querySelectorAll('[data-email]').forEach(function(a){a.textContent=c.email;a.setAttribute('href','mailto:'+c.email)})}
+var n=String(c.cnpj||'').replace(/\D/g,'');if(n.length===14){var f=n.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');document.querySelectorAll('[data-cnpj]').forEach(function(e){e.textContent=f})}
+}).catch(function(){})})();
+</script>
 </body>
 </html>

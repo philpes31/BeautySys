@@ -46,7 +46,7 @@ a{color:var(--cobre)}
 <p class="data">Atualizada em 2 de dezembro de 2026.</p>
 <div class="resumo"><p><b>Em resumo:</b> o Agendio é um sistema de agenda e gestão para salões, barbearias e estúdios. Ao criar uma conta ou usar o sistema, você concorda com estes termos.</p></div>
 <h2>1. Quem somos e o serviço</h2>
-<p>O Agendio é operado por titular do CNPJ nº 56.004.665/0001-28.</p>
+<p>O Agendio é operado por titular do CNPJ nº <span data-cnpj>56.004.665/0001-28</span>.</p>
 <p>O Agendio oferece, pela internet, ferramentas de agenda, cadastro de clientes, atendimentos, financeiro, estoque e agendamento online. Os recursos disponíveis dependem do plano contratado.</p>
 <h2>2. Sua conta</h2>
 <ul><li>Você precisa fornecer informações verdadeiras e manter seu login em segurança.</li><li>Você é responsável pelo que acontece na sua conta e pelo acesso que dá à sua equipe.</li><li>Cada salão só acessa os dados do próprio salão.</li></ul>
@@ -68,8 +68,17 @@ a{color:var(--cobre)}
 <p>Podemos atualizar estes termos. Quando a mudança for importante, avisaremos no sistema. A data de atualização fica no topo da página.</p>
 <h2>11. Lei aplicável e contato</h2>
 <p>Estes termos seguem as leis do Brasil. Dúvidas? Fale com a gente:</p>
-<p>Por e-mail, em <a href="mailto:contato@agendio.tec.br">contato@agendio.tec.br</a>, pelo <b>suporte dentro do sistema</b> (Salão &gt; Suporte) ou por mensagem direta no Instagram <a href="https://www.instagram.com/agendiosys" rel="noopener">@agendiosys</a>.</p>
-<p class="fim">Agendio · CNPJ nº 56.004.665/0001-28 · agenda e gestão para beleza e estética · <a href="/">www.agendio.tec.br</a> · <a href="/legal">Informações legais</a></p>
+<p>Por e-mail, em <a data-email href="mailto:contato@agendio.tec.br">contato@agendio.tec.br</a>, pelo <b>suporte dentro do sistema</b> (Salão &gt; Suporte) ou por mensagem direta no Instagram <a href="https://www.instagram.com/agendiosys" rel="noopener">@agendiosys</a>.</p>
+<p class="fim">Agendio · CNPJ nº <span data-cnpj>56.004.665/0001-28</span> · agenda e gestão para beleza e estética · <a href="/">www.agendio.tec.br</a> · <a href="/legal">Informações legais</a></p>
 </main>
+<script src="/config.js"></script>
+<script>
+(function(){var C=window.SALAO_CONFIG;if(!C||!C.url)return;
+fetch(C.url+'/rest/v1/rpc/publico_site',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.anonKey,Authorization:'Bearer '+C.anonKey},body:'{}'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+var c=j&&j.config;if(!c)return;
+if(/^[^@\s<>"']+@[^@\s<>"']+\.[^@\s<>"']+$/.test(c.email||'')){document.querySelectorAll('[data-email]').forEach(function(a){a.textContent=c.email;a.setAttribute('href','mailto:'+c.email)})}
+var n=String(c.cnpj||'').replace(/\D/g,'');if(n.length===14){var f=n.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');document.querySelectorAll('[data-cnpj]').forEach(function(e){e.textContent=f})}
+}).catch(function(){})})();
+</script>
 </body>
 </html>

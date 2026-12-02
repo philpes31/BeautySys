@@ -2386,16 +2386,17 @@ const SITE_FAQ=[
 async function carregarSite(){
   if(!ehAdmin())return;
   try{const r=await sb.rpc('plataforma_ler_site');if(r.error)throw r.error;const c=r.data||{};
-    S.pl.site={titulo:c.titulo||'',subtitulo:c.subtitulo||'',cta_texto:c.cta_texto||'',cta_link:c.cta_link||'',faixa:c.faixa||'',faixa_ativa:!!c.faixa_ativa,faixa_link:c.faixa_link||'',whatsapp:c.whatsapp||'',email:c.email||'',faq:(Array.isArray(c.faq)&&c.faq.length?c.faq:SITE_FAQ).map(x=>({p:x.p,r:x.r}))};S.pl.siteErro=false}
+    S.pl.site={titulo:c.titulo||'',subtitulo:c.subtitulo||'',cta_texto:c.cta_texto||'',cta_link:c.cta_link||'',faixa:c.faixa||'',faixa_ativa:!!c.faixa_ativa,faixa_link:c.faixa_link||'',whatsapp:c.whatsapp||'',email:c.email||'',cnpj:c.cnpj||'',faq:(Array.isArray(c.faq)&&c.faq.length?c.faq:SITE_FAQ).map(x=>({p:x.p,r:x.r}))};S.pl.siteErro=false}
   catch(_){S.pl.siteErro=true}
   if(S.view==='plataforma'&&S.pl.aba==='site')render();
 }
 function lerSiteDom(){
   const f=document.querySelector('form[data-form=plsite]');if(!f||!S.pl.site)return;
   const d=Object.fromEntries(new FormData(f)),x=S.pl.site;
-  ['titulo','subtitulo','cta_texto','cta_link','faixa','faixa_link','whatsapp','email'].forEach(k=>{x[k]=String(d[k]||'')});x.faixa_ativa=d.faixa_ativa==='on';
+  ['titulo','subtitulo','cta_texto','cta_link','faixa','faixa_link','whatsapp','email','cnpj'].forEach(k=>{x[k]=String(d[k]||'')});x.faixa_ativa=d.faixa_ativa==='on';
   x.faq=x.faq.map((q,i)=>({p:String(d['fq_p_'+i]||''),r:String(d['fq_r_'+i]||'')}));
 }
+const fmtCnpj=v=>{const c=String(v||'').replace(/\D/g,'');return c.length===14?c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):String(v||'')};
 function plSite(){
   if(S.pl.siteErro)return aviso('Não foi possível carregar o site','Rode o arquivo 33-site.sql no Supabase e tente de novo.','<div class="row-actions"><button class="btn" data-act="siteRecarrega">Tentar de novo</button></div>');
   const x=S.pl.site;if(!x)return '<p class="muted">Carregando…</p>';
@@ -2413,6 +2414,8 @@ function plSite(){
   <div class="g2"><div><label for="st-cta">Texto dos botões</label><input id="st-cta" name="cta_texto" maxlength="40" placeholder="Testar 30 dias grátis" value="${esc(x.cta_texto)}"></div><div><label for="st-ctal">Para onde os botões levam</label><input id="st-ctal" name="cta_link" maxlength="300" placeholder="https://… (em branco: o sistema)" value="${esc(x.cta_link)}"></div></div>
   <h3 style="margin:18px 0 4px;font-size:15px">Contato</h3>
   <div class="g2"><div><label for="st-zap">WhatsApp</label><input id="st-zap" name="whatsapp" inputmode="tel" maxlength="20" placeholder="(11) 98888-7777" value="${esc(x.whatsapp)}"></div><div><label for="st-mail">E-mail</label><input id="st-mail" name="email" type="email" maxlength="120" placeholder="contato@seudominio.com.br" value="${esc(x.email)}"></div></div>
+  <div class="g2"><div><label for="st-cnpj">CNPJ da empresa</label><input id="st-cnpj" name="cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="${esc(fmtCnpj(x.cnpj))}"></div></div>
+  <p class="muted" style="margin:4px 0 0;font-size:13px">O e-mail e o CNPJ aparecem nas páginas Termos de Uso, LGPD, Privacidade, Segurança e Vulnerabilidades, e no arquivo security.txt do site.</p>
   <h3 style="margin:18px 0 8px;font-size:15px">Perguntas frequentes</h3>
   ${fq||'<p class="muted">Nenhuma pergunta. O site mostra as perguntas padrão.</p>'}
   <div class="bar" style="margin-top:6px"><button type="button" class="btn ghost sm" data-act="siteFaqAdd">Adicionar pergunta</button><button type="button" class="btn ghost sm" data-act="siteFaqPadrao">Usar as perguntas padrão</button></div>
@@ -2422,7 +2425,7 @@ function plSite(){
 }
 async function salvarSite(f){
   lerSiteDom();const x=S.pl.site;
-  const p={titulo:x.titulo,subtitulo:x.subtitulo,cta_texto:x.cta_texto,cta_link:x.cta_link,faixa:x.faixa,faixa_ativa:x.faixa_ativa,faixa_link:x.faixa_link,whatsapp:x.whatsapp,email:x.email,faq:x.faq};
+  const p={titulo:x.titulo,subtitulo:x.subtitulo,cta_texto:x.cta_texto,cta_link:x.cta_link,faixa:x.faixa,faixa_ativa:x.faixa_ativa,faixa_link:x.faixa_link,whatsapp:x.whatsapp,email:x.email,cnpj:x.cnpj,faq:x.faq};
   const r=await sb.rpc('plataforma_salvar_site',{p});if(r.error)throw r.error;
   S.pl.site=null;await carregarSite();toast('Site salvo. Já está no ar.');
 }
