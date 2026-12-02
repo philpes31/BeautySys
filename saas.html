@@ -4941,7 +4941,7 @@ const desp=a=>din(a.gastoProdutos)+din(a.taxaMaquina);
 const despTxt=a=>{const p=din(a.gastoProdutos),t=din(a.taxaMaquina);return p>0||t>0?`<div class="muted num">${p>0?'Produtos '+brl(p):''}${p>0&&t>0?' · ':''}${t>0?'Taxa da máquina '+brl(t):''}</div>`:''};
 function segRel(){
   const ab=S.relAba||'fat';
-  return `<div class="seg" role="group" aria-label="Tipo de relatório"><button class="btn sm ${ab==='fat'?'':'ghost'}" data-act="relAba" data-id="fat" aria-pressed="${ab==='fat'}">Faturamento</button><button class="btn sm ${ab==='desp'?'':'ghost'}" data-act="relAba" data-id="desp" aria-pressed="${ab==='desp'}">Despesas</button><button class="btn sm ${ab==='custos'?'':'ghost'}" data-act="relAba" data-id="custos" aria-pressed="${ab==='custos'}">Custos e margem</button><button class="btn sm ${ab==='dia'?'':'ghost'}" data-act="relAba" data-id="dia" aria-pressed="${ab==='dia'}">Fechamento do dia</button><button class="btn sm ${ab==='cartao'?'':'ghost'}" data-act="relAba" data-id="cartao" aria-pressed="${ab==='cartao'}">Cartões-presente</button><button class="btn sm ${ab==='ind'?'':'ghost'}" data-act="relAba" data-id="ind" aria-pressed="${ab==='ind'}">Indicadores</button><button class="btn sm ${ab==='vagas'?'':'ghost'}" data-act="relAba" data-id="vagas" aria-pressed="${ab==='vagas'}">Horários vagos</button></div>`;
+  return `<div class="seg" role="group" aria-label="Tipo de relatório"><button class="btn sm ${ab==='fat'?'':'ghost'}" data-act="relAba" data-id="fat" aria-pressed="${ab==='fat'}">Faturamento</button><button class="btn sm ${ab==='desp'?'':'ghost'}" data-act="relAba" data-id="desp" aria-pressed="${ab==='desp'}">Despesas</button><button class="btn sm ${ab==='custos'?'':'ghost'}" data-act="relAba" data-id="custos" aria-pressed="${ab==='custos'}">Custos e margem</button><button class="btn sm ${ab==='dia'?'':'ghost'}" data-act="relAba" data-id="dia" aria-pressed="${ab==='dia'}">Fechamento do dia</button><button class="btn sm ${ab==='cartao'?'':'ghost'}" data-act="relAba" data-id="cartao" aria-pressed="${ab==='cartao'}">Cartões-presente</button><button class="btn sm ${ab==='serv'?'':'ghost'}" data-act="relAba" data-id="serv" aria-pressed="${ab==='serv'}">Serviços</button><button class="btn sm ${ab==='eq'?'':'ghost'}" data-act="relAba" data-id="eq" aria-pressed="${ab==='eq'}">Ponto de equilíbrio</button><button class="btn sm ${ab==='ind'?'':'ghost'}" data-act="relAba" data-id="ind" aria-pressed="${ab==='ind'}">Indicadores</button><button class="btn sm ${ab==='vagas'?'':'ghost'}" data-act="relAba" data-id="vagas" aria-pressed="${ab==='vagas'}">Horários vagos</button></div>`;
 }
 function relCustos(m,F){
   const mp=new Map();
@@ -5131,10 +5131,12 @@ function telaRel(){
   const resumo=`<div class="stats"><div class="stat"><b>${brl(totR)}</b><span>${m?'recebido no mês':'faturado'}${vv.t>0?' (atendimentos + produtos)':''}</span></div><div class="stat"><b>${brl(despTot)}</b><span>despesas (atendimentos + contas${vv.c>0?' + custo dos produtos vendidos':''})</span></div><div class="stat"><b class="${res<0?'neg':''}">${brl(res)}</b><span>resultado (${m?'recebido':'faturado'} − despesas)</span></div></div>${vv.n>0?`<div class="panel" style="margin:0 0 12px"><b>Vendas de produtos${m?' no mês':''}</b><div class="muted num">${vv.n} ${vv.n===1?'venda':'vendas'} · ${brl(vv.t)} vendidos · custo ${brl(vv.c)} · lucro ${brl(vv.t-vv.c)}. Esse valor já está somado ao faturamento acima.</div></div>`:''}`;
   if(S.relAba==='desp')return head+resumo+relDesp(m,feitos,G);
   if(S.relAba==='custos')return head+relCustos(m,feitos);
+  if(S.relAba==='serv')return head+resumo+relServ(m,feitos);
+  if(S.relAba==='eq')return head+relEq(m);
   return head+resumo+`
   <div class="stats"><div class="stat"><b>${feitos.length}</b><span>atendimentos</span></div><div class="stat"><b>${nCli}</b><span>clientes atendidas</span></div><div class="stat"><b>${brl(feitos.length?soma(feitos)/feitos.length:0)}</b><span>ticket médio</span></div></div>`+
   (parc?`<p class="muted" style="font-size:13px;margin:0 0 4px">Cartão de crédito parcelado: o valor é dividido pelas parcelas e cada parcela entra no mês em que cai. A 1ª parcela conta no mês do atendimento.</p>`:'')+
-  graficos(m,L)+bloco('Clientes que mais gastaram',L.map(x=>({a:{cliente:(cli(x.a.clienteId)||{}).nome||'(cliente removida)'},v:x.v})),'cliente',10)+bloco('Por procedimento',L,'procTxt')+blocoComissao(m,L)+bloco('Por forma de pagamento',L,'pagamento')+
+  graficos(m,L)+bloco('Clientes que mais gastaram',L.map(x=>({a:{cliente:(cli(x.a.clienteId)||{}).nome||'(cliente removida)'},v:x.v})),'cliente',10)+bloco('Por procedimento',L,'procTxt')+blocoComissao(m,L)+bloco('Por forma de pagamento',L,'pagamento')+blocoTaxa(m)+
   `<h3>Aniversariantes do mês</h3>`+(aniv.length?'<div class="list">'+aniv.map(c=>`<div class="item"><div class="grow"><span class="t">${esc(c.nome)}</span> <span class="tag">${esc(String(c.nascimento).slice(8))}/${mm}</span></div>${c.telefone?`<a class="wa" href="${zap(c.telefone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>`).join('')+'</div>':'<p class="muted">Nenhuma aniversariante neste mês.</p>');
 }
 
@@ -5177,6 +5179,51 @@ function capacidade(nome,ini,fim){
   return cap;
 }
 const hmTxt=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h+'h'+(r?String(r).padStart(2,'0'):'')};
+
+/* ---------- Relatórios: taxa de agendamento, serviços e ponto de equilíbrio ---------- */
+function blocoTaxa(m){
+  const T=(S.atendTodos||S.atend||[]).filter(a=>(!m||String(a.data).startsWith(m))&&Number(a.taxaAg)>0);
+  if(!T.length)return '';
+  const pagas=T.filter(a=>a.taxaPaga),pend=T.filter(a=>!a.taxaPaga&&!inativo(a)),ret=pagas.filter(a=>inativo(a));
+  const k=(v,l,c)=>`<div class="stat"><b class="${c||''}">${v}</b><span>${l}</span></div>`;
+  const lista=pend.sort((a,b)=>String(a.data).localeCompare(String(b.data))).slice(0,10).map(a=>{const c=cli(a.clienteId)||{nome:'(cliente removida)'};return `<div class="item"><div class="grow"><div class="t">${esc(c.nome)}</div><div class="muted num">${fd(a.data)}${a.hora?' às '+esc(a.hora):''} · ${esc(procTxt(a))}</div></div><div class="side-val">${brl(a.taxaAg)}</div></div>`}).join('');
+  return `<h3>Taxa de agendamento</h3><div class="stats">${k(brl(soma(pagas.map(a=>({valor:a.taxaAg})))),'taxas pagas ('+pagas.length+')')}${k(brl(soma(pend.map(a=>({valor:a.taxaAg})))),'taxas pendentes ('+pend.length+')',pend.length?'neg':'')}${k(brl(soma(ret.map(a=>({valor:a.taxaAg})))),'taxas de quem faltou ou cancelou ('+ret.length+')')}</div>
+  <p class="muted" style="font-size:13px;margin:0 0 4px">A taxa paga é descontada do valor do serviço no dia do atendimento. Quando a cliente falta ou cancela, a taxa paga fica com o salão.</p>`+(lista?'<div class="list">'+lista+'</div>':'');
+}
+function relServ(m,F){
+  const mp=new Map();
+  F.filter(a=>!inativo(a)).forEach(a=>{
+    const it=itensDe(a).filter(x=>String(x.nome||'').trim()),sm=it.reduce((t,x)=>t+(Number(x.valor)||0),0),cu=desp(a);
+    it.forEach(x=>{const nome=String(x.nome).trim(),k=nome.toLowerCase(),v=Number(x.valor)||0,o=mp.get(k)||{nome,n:0,r:0,c:0};
+      o.n++;o.r+=v;o.c+=sm>0?cu*(v/sm):cu/it.length;mp.set(k,o)});
+  });
+  const rows=[...mp.values()].sort((a,b)=>b.r-a.r),tot=rows.reduce((t,o)=>t+o.r,0),max=Math.max(1,...rows.map(o=>o.r));
+  if(!rows.length)return '<div class="empty"><p>Nenhum atendimento neste período. Quando houver atendimentos, aqui aparece quanto cada serviço rendeu.</p></div>';
+  const top=rows[0],mais=[...rows].sort((a,b)=>b.n-a.n)[0],melhorTk=[...rows].filter(o=>o.n>=2).sort((a,b)=>b.r/b.n-a.r/a.n)[0];
+  const k=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="stats">${k(esc(top.nome),'serviço que mais rendeu ('+brl(top.r)+')')}${k(esc(mais.nome),'serviço mais feito ('+mais.n+'x)')}${melhorTk?k(esc(melhorTk.nome),'maior valor por atendimento ('+brl(melhorTk.r/melhorTk.n)+')'):''}</div>
+  <p class="muted" style="font-size:13px;margin:0 0 4px">Cada serviço é contado separado. Quando um atendimento tem dois ou mais serviços, o valor é dividido entre eles. Os gastos com produtos e a taxa da máquina são divididos na mesma proporção. Não conta atendimentos cancelados nem faltas.</p>
+  <h3>Quanto cada serviço rende</h3><div class="list">`+rows.map(o=>{const pc=tot>0?Math.round(o.r/tot*100):0,mg=o.r-o.c;
+    return `<div class="item" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><div class="grow"><div class="t">${esc(o.nome)} <span class="muted">· ${o.n} ${o.n===1?'atendimento':'atendimentos'}</span></div><div class="muted num">Valor médio ${brl(o.r/o.n)} · ${pc}% do total${o.c>0?' · sobra '+brl(mg)+' depois dos gastos':''}</div></div><div class="side-val">${brl(o.r)}</div></div><div style="height:6px;border-radius:3px;background:var(--line,#e5e0d6);margin-top:6px;overflow:hidden"><div style="height:100%;width:${Math.max(2,Math.round(o.r/max*100))}%;background:var(--accent,#1d4d41)"></div></div></div>`}).join('')+'</div>';
+}
+function relEq(m){
+  const mes=m||hoje().slice(0,7),F=S.atend.filter(a=>!inativo(a)&&String(a.data).startsWith(mes)),G=gastosDoMes(mes);
+  const rec=soma(F),vari=F.reduce((t,a)=>t+desp(a),0),fixAuto=soma(G),sobre=S.peFixo!==undefined&&S.peFixo!==''&&Number(S.peFixo)>=0;
+  const fixo=sobre?Math.round(Number(S.peFixo)*100)/100:fixAuto;
+  const mg=rec>0?(rec-vari)/rec:0,tk=F.length?rec/F.length:0;
+  const sel=`<p class="muted" style="margin:0 0 6px;font-size:13px">Mês analisado: <b>${esc(mesNome(mes))}</b>. Para ver outro mês, escolha no seletor acima (“Todo o período” usa o mês atual).</p>`;
+  const campo=`<div class="panel" style="margin:0 0 12px"><label for="peFixo"><b>Custos fixos do mês (R$)</b></label><p class="muted" style="margin:2px 0 8px;font-size:13px">Aluguel, luz, água, internet, salários e outras contas que você paga todo mês, mesmo sem atender. ${fixAuto>0?'Já somamos '+brl(fixAuto)+' das despesas lançadas em '+esc(mesNome(mes))+'. Você pode digitar outro valor.':'Você ainda não lançou despesas neste mês. Lance na aba Despesas ou digite o valor aqui.'}</p><input id="peFixo" type="number" inputmode="decimal" min="0" step="0.01" value="${sobre?esc(S.peFixo):(fixAuto>0?fixAuto:'')}" placeholder="Ex.: 3500"></div>`;
+  const intro=`<p class="muted" style="font-size:13px;margin:0 0 8px">Ponto de equilíbrio é o quanto o salão precisa faturar no mês para pagar todos os custos, sem lucro e sem prejuízo.</p>`;
+  if(!(fixo>0))return sel+intro+campo+'<div class="empty"><p>Informe os custos fixos do mês para calcular.</p></div>';
+  if(!(rec>0)||!(mg>0))return sel+intro+campo+'<div class="empty"><p>Ainda não há atendimentos neste mês para calcular a sua margem. Quando houver, o cálculo aparece aqui.</p></div>';
+  const pe=fixo/mg,falta=Math.max(0,pe-rec),pct=Math.min(100,Math.round(rec/pe*100)),nec=tk>0?Math.ceil(pe/tk):0,fez=F.length;
+  const k=(v,l,c)=>`<div class="stat"><b class="${c||''}">${v}</b><span>${l}</span></div>`;
+  const ok=rec>=pe;
+  return sel+intro+campo+`<div class="stats">${k(brl(pe),'ponto de equilíbrio do mês')}${k(brl(rec),'faturado até agora')}${k(ok?brl(rec-pe):brl(falta),ok?'acima do equilíbrio':'faltam para o equilíbrio',ok?'':'neg')}${k(Math.round(mg*100)+'%','sobra de cada R$ 100 (depois de produtos e taxas)')}</div>
+  <div style="height:12px;border-radius:6px;background:var(--line,#e5e0d6);overflow:hidden;margin:4px 0 8px" role="img" aria-label="${pct}% do ponto de equilíbrio"><div style="height:100%;width:${pct}%;background:${ok?'var(--accent,#1d4d41)':'#c98a2b'}"></div></div>
+  <p>${ok?`<b>Parabéns!</b> Neste mês você já passou do ponto de equilíbrio. Tudo o que entrar daqui para frente é lucro, depois das comissões e impostos que você tiver.`:`Você chegou a <b>${pct}%</b> do ponto de equilíbrio. Com o valor médio de <b>${brl(tk)}</b> por atendimento, o salão precisa de cerca de <b>${nec} atendimentos</b> no mês (você já fez ${fez}).`}</p>
+  <p class="muted" style="font-size:13px">Conta: custos fixos ÷ sobra de cada real faturado. Considera os atendimentos do mês (menos cancelamentos e faltas), os gastos com produtos e a taxa da máquina. Não considera vendas de produtos, comissões nem impostos.</p>`;
+}
 function relInd(){
   const per=[30,90,365].includes(S.indPer)?S.indPer:90,h=hoje(),ini=addDia(h,-(per-1)),iniAnt=addDia(ini,-per);
   const dentro=(a,i,f)=>a.data>=i&&a.data<=f;
@@ -5788,6 +5835,7 @@ document.addEventListener('change',e=>{
   if(t.id==='gal-f'){if(t.files&&t.files.length)galEnviar(t.files).then(()=>{t.value=''});return}
   if(t.id==='mesFiltro'){S.mesFiltro=t.value;render()}
   else if(t.id==='mesRel'){S.mesRel=t.value;render()}
+  else if(t.id==='peFixo'){S.peFixo=t.value;render()}
   else if(t.id==='cp-grupo'){cpLeMsg();const v=t.value;S.cpGrupo=v;S.cpMsg=CP_MODELOS[v==='aniv'?'aniv':v[0]==='s'?'volta':'promo']();render()}
   else if(t.id==='agLivres'){S.agLivres=t.checked;render()}
   else if(t.id==='diaRelData'){if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){S.diaRel=t.value;render()}}
