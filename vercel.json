@@ -101,6 +101,26 @@
       "destination": "/cliente.html"
     },
     {
+      "source": "/legal",
+      "destination": "/legal.html"
+    },
+    {
+      "source": "/termos",
+      "destination": "/termos.html"
+    },
+    {
+      "source": "/lgpd",
+      "destination": "/lgpd.html"
+    },
+    {
+      "source": "/seguranca",
+      "destination": "/seguranca.html"
+    },
+    {
+      "source": "/vulnerabilidades",
+      "destination": "/vulnerabilidades.html"
+    },
+    {
       "source": "/privacidade",
       "destination": "/privacidade.html"
     },
