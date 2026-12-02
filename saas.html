@@ -4410,6 +4410,86 @@ function formBloq(data){
   <label for="bq-m">Motivo</label><input id="bq-m" name="motivo" maxlength="120" placeholder="Folga, férias, feriado, médico…">
   <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Bloquear</button></div></form>`);
 }
+
+/* ===== Importar agenda .ics (vira bloqueio de horário) ===== */
+function icsParse(txt){
+  const L=txt.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n'),ev=[];let c=null;
+  const un=v=>String(v||'').replace(/\\n/gi,' ').replace(/\\([,;\\])/g,'$1').trim();
+  const dt=(k,v)=>{ // devolve {d:'YYYY-MM-DD',h:'HH:MM'|null}
+    const dia=/VALUE=DATE(?!-)/i.test(k)||/^\d{8}$/.test(v);
+    const m=v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);if(!m)return null;
+    if(dia||m[4]===undefined)return {d:m[1]+'-'+m[2]+'-'+m[3],h:null};
+    if(m[7]){const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]));const p=n=>String(n).padStart(2,'0');return {d:x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate()),h:p(x.getHours())+':'+p(x.getMinutes())}}
+    return {d:m[1]+'-'+m[2]+'-'+m[3],h:m[4]+':'+m[5]};
+  };
+  for(const ln of L){
+    if(/^BEGIN:VEVENT/i.test(ln)){c={};continue}
+    if(/^END:VEVENT/i.test(ln)){if(c&&c.ini)ev.push(c);c=null;continue}
+    if(!c)continue;
+    const i=ln.indexOf(':');if(i<0)continue;const k=ln.slice(0,i),v=ln.slice(i+1),nm=k.split(';')[0].toUpperCase();
+    if(nm==='DTSTART')c.ini=dt(k,v);else if(nm==='DTEND')c.fim=dt(k,v);else if(nm==='SUMMARY')c.t=un(v);else if(nm==='RRULE')c.rr=v;else if(nm==='STATUS'&&/CANCEL/i.test(v))c.canc=true;
+  }
+  return ev.filter(e=>!e.canc);
+}
+function icsDias(e,ate){ // expande em bloqueios {data,inicio,fim,motivo}
+  const add=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+  const mes=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCMonth(x.getUTCMonth()+n);return x.toISOString().slice(0,10)};
+  const o=[],mot=(e.t||'Evento importado').slice(0,120),i=e.ini,f=e.fim;
+  const um=(d)=>{ // um dia a partir de d
+    if(!i.h){return {data:d,inicio:null,fim:null,motivo:mot}}
+    const dur=(f&&f.h&&f.d===i.d)?f.h:'23:59';
+    return {data:d,inicio:i.h,fim:(hmin(dur)>hmin(i.h)?dur:'23:59'),motivo:mot};
+  };
+  let dias=1;
+  if(f&&!i.h&&f.d>i.d)dias=Math.min(60,Math.round((new Date(f.d)-new Date(i.d))/864e5));
+  if(f&&i.h&&f.d>i.d&&f.h&&!(f.h==='00:00'&&f.d===add(i.d,1)))dias=Math.min(60,Math.round((new Date(f.d)-new Date(i.d))/864e5)+1);
+  const base=(d)=>{for(let k=0;k<dias;k++){const b=um(add(d,k));if(i.h&&k>0){b.inicio='00:00'}o.push(b)}};
+  const r={};(e.rr||'').split(';').forEach(p=>{const q=p.split('=');r[q[0]]=q[1]});
+  if(!r.FREQ){base(i.d);return o}
+  const iv=Math.max(1,+r.INTERVAL||1),maxN=r.COUNT?Math.min(+r.COUNT,400):400;
+  let lim=ate;if(r.UNTIL){const u=r.UNTIL.slice(0,4)+'-'+r.UNTIL.slice(4,6)+'-'+r.UNTIL.slice(6,8);if(u<lim)lim=u}
+  let d=i.d,n=0;const wd=['SU','MO','TU','WE','TH','FR','SA'];
+  const dias_sem=r.BYDAY&&r.FREQ==='WEEKLY'?r.BYDAY.split(',').map(x=>wd.indexOf(x.slice(-2))).filter(x=>x>=0):null;
+  if(r.FREQ==='WEEKLY'&&dias_sem&&dias_sem.length){
+    let sem=i.d;while(n<maxN&&sem<=lim){for(let k=0;k<7;k++){const dd=add(sem,k);if(dd<i.d||dd>lim)continue;if(dias_sem.includes(new Date(dd+'T12:00:00Z').getUTCDay())&&n<maxN){base(dd);n++}}sem=add(sem,7*iv)}
+    return o;
+  }
+  while(n<maxN&&d<=lim){base(d);n++;d=r.FREQ==='DAILY'?add(d,iv):r.FREQ==='WEEKLY'?add(d,7*iv):r.FREQ==='MONTHLY'?mes(d,iv):r.FREQ==='YEARLY'?mes(d,12*iv):lim+'x'}
+  return o;
+}
+function formIcs(){
+  abrir(`<h2>Importar agenda (.ics)</h2><p class="muted">Escolha o arquivo exportado do Google Agenda, Apple ou Outlook. Os eventos futuros entram como horário bloqueado, com o título do evento. Você vê uma prévia antes de confirmar.</p>
+  <label for="ics-arq">Arquivo .ics</label><input id="ics-arq" type="file" accept=".ics,text/calendar"><div id="ics-prev" style="margin-top:10px"></div>
+  <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button></div>`);
+}
+async function icsLe(inp){
+  const f=inp.files&&inp.files[0],pv=$('ics-prev');if(!f||!pv)return;
+  if(f.size>2*1024*1024){pv.innerHTML='<p class="muted">Arquivo muito grande (máximo 2 MB).</p>';return}
+  try{
+    const ev=icsParse(await f.text()),h=hoje(),ate=(()=>{const x=new Date();x.setFullYear(x.getFullYear()+1);return x.toISOString().slice(0,10)})();
+    let L=[];ev.forEach(e=>icsDias(e,ate).forEach(b=>{if(b.data>=h&&b.data<=ate)L.push(b)}));
+    const ja=new Set((S.bloq||[]).map(b=>[b.data,(b.inicio||'').slice(0,5),(b.fim||'').slice(0,5),b.profissional||''].join('|')));
+    const vistos=new Set();let dup=0;
+    L=L.filter(b=>{const k=[b.data,b.inicio||'',b.fim||'',''].join('|');if(ja.has(k)||vistos.has(k)){dup++;return false}vistos.add(k);return true});
+    L.sort((a,b)=>a.data.localeCompare(b.data)||(a.inicio||'').localeCompare(b.inicio||''));
+    const exced=L.length>300;if(exced)L=L.slice(0,300);
+    S.icsL=L;
+    if(!L.length){pv.innerHTML=`<p class="muted">Nenhum evento novo para importar.${dup?' '+dup+' já estavam na agenda e foram pulados.':' O arquivo não tem eventos futuros.'}</p>`;return}
+    pv.innerHTML=`<p><b>${L.length}</b> ${L.length===1?'evento será importado':'eventos serão importados'}${dup?' · '+dup+' já existentes foram pulados':''}${exced?' · mostrando os 300 primeiros':''}.</p>
+    <div class="list" style="max-height:260px;overflow:auto">${L.map((b,i)=>`<label class="chk" style="padding:6px 0"><input type="checkbox" data-ics="${i}" checked> ${esc(fd(b.data))} · ${b.inicio?esc(b.inicio+' às '+b.fim):'dia inteiro'} · ${esc(b.motivo)}</label>`).join('')}</div>
+    <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button type="button" class="btn" data-act="icsImporta">Importar marcados</button></div>`;
+  }catch(e){pv.innerHTML='<p class="muted">Não consegui ler esse arquivo. Confira se é um .ics válido.</p>'}
+}
+async function icsImporta(){
+  if(S.busy)return;const L=(S.icsL||[]).filter((b,i)=>{const c=document.querySelector('input[data-ics="'+i+'"]');return c&&c.checked});
+  if(!L.length)throw erroUi('Marque pelo menos um evento.');
+  S.busy=true;
+  try{
+    const rows=L.map(b=>{const o={profissional:'',data:b.data,motivo:b.motivo};if(b.inicio){o.inicio=b.inicio;o.fim=b.fim}return o});
+    for(let i=0;i<rows.length;i+=100){const r=await sb.from('bloqueios').insert(rows.slice(i,i+100));if(r.error)throw r.error}
+    $('dlg').close();S.icsL=null;await recarregar();render();toast(rows.length===1?'1 evento importado.':rows.length+' eventos importados.');
+  }finally{S.busy=false}
+}
 async function salvarBloq(d){
   const dia=d.dia==='on',o={profissional:d.profissional||'',data:d.data,motivo:String(d.motivo||'').trim().slice(0,120)};
   if(!o.data)throw erroUi('Informe a data.');
@@ -4883,7 +4963,7 @@ function telaAgenda(){
   const h=hoje(),ini=addDia(segunda(h),7*(S.agSem||0)),dias=Array.from({length:7},(_,i)=>addDia(ini,i)),am=addDia(h,1);
   const pend=S.atend.filter(a=>a.data===am).sort(byHora),env=enviados();
   const total=S.atend.filter(a=>a.data>=ini&&a.data<=dias[6]).length;
-  return `<div class="bar">${agToggle()}<button class="btn ghost" data-act="agSem" data-id="-1">‹ Anterior</button><button class="btn ghost" data-act="agSem" data-id="0">Esta semana</button><button class="btn ghost" data-act="agSem" data-id="1">Próxima ›</button><button class="btn" data-act="novoAtend" data-data="${h}">Novo atendimento</button>${podeBloq()?`<button class="btn ghost" data-act="novoBloq" data-data="${h}">Bloquear horário</button><button class="btn ghost" data-act="feriados">Feriados</button>`:''}</div>`+
+  return `<div class="bar">${agToggle()}<button class="btn ghost" data-act="agSem" data-id="-1">‹ Anterior</button><button class="btn ghost" data-act="agSem" data-id="0">Esta semana</button><button class="btn ghost" data-act="agSem" data-id="1">Próxima ›</button><button class="btn" data-act="novoAtend" data-data="${h}">Novo atendimento</button>${podeBloq()?`<button class="btn ghost" data-act="novoBloq" data-data="${h}">Bloquear horário</button><button class="btn ghost" data-act="feriados">Feriados</button><button class="btn ghost" data-act="icsAbrir">Importar agenda (.ics)</button>`:''}</div>`+
   blocoPedidos()+blocoPendPag()+blocoEspera()+(pend.length?`<div class="panel"><b>Lembretes de amanhã (${pend.length})</b><p class="muted" style="margin:4px 0 12px">Cada botão abre o WhatsApp com a mensagem pronta. Você só aperta Enviar.${pend.filter(a=>env[a.id]).length?` Já enviados: ${pend.filter(a=>env[a.id]).length}.`:''}</p><div class="list">${pend.map(linhaAg).join('')}</div></div>`:'')+
   `<p class="muted num" style="margin:0 0 6px">${fd(ini)} a ${fd(dias[6])} · ${total} ${total===1?'atendimento':'atendimentos'}</p>`+
   dias.map(d=>{const l=S.atendTodos.filter(a=>a.data===d).sort(byHora);
@@ -5773,7 +5853,7 @@ document.addEventListener('click',e=>{
     gwSel:()=>{S.gwSel=id;render()},satPub:()=>{const pub=a.dataset.pub==='1';sb.rpc('satisfacao_publicar',{p_id:id,p_publico:pub}).then(r=>{if(r.error){if(r.error.code==='PGRST202'||r.error.code==='42883')throw erroUi('Rode o arquivo 67-pagina-publica.sql (ou o agendio-TUDO.sql) no Supabase.');throw r.error}const x=(S.satisf||[]).find(y=>y.id===id);if(x)x.publico=pub;render();toast(pub?'Elogio na página de agendamento.':'Elogio tirado da página.')}).catch(x=>toast(falha(x),true))},mpDesconectar:()=>confirmar('Desconectar o recebimento online?','O sinal automático, o link de pagamento e a cobrança do clube deixam de funcionar. Pedidos com sinal pendente continuam, mas a cliente não conseguirá pagar.','Desconectar',async()=>{await chamaApi('mp-conectar',{remover:true});S.onl.mp=false;S.onl.gw='';if(S.agCfg&&S.agCfg.online&&S.agCfg.online.sinal&&S.agCfg.online.sinal.modo==='mp'){const c=Object.assign({},S.agCfg);c.online=Object.assign({},c.online,{sinal:Object.assign({},c.online.sinal,{modo:'nenhum'})});await salvarAgCfg(c)}render();toast('Recebimento online desconectado.')}),
     ocultaPassos:()=>{LS.set('salao_passos_off','1');render();toast('Primeiros passos ocultados. Para ver de novo, use o botão no cartão Agendamento online.')},
     mostraPassos:()=>{LS.set('salao_passos_off','');render()},
-    novoServico:()=>formServico(''),exportContador:()=>exportContador(),feriados:()=>formFeriados(),editServico:()=>formServico(id),delServico:()=>removerServico(id).catch(x=>toast(falha(x),true)),novoBloq:()=>formBloq(a.dataset.data),delBloq:()=>confirmar('Remover este bloqueio?','O horário volta a ficar livre.','Remover',async()=>{const r=await sb.from('bloqueios').delete().eq('id',id);if(r.error)throw r.error;await recarregar();toast('Bloqueio removido.')}),
+    novoServico:()=>formServico(''),exportContador:()=>exportContador(),feriados:()=>formFeriados(),icsAbrir:()=>formIcs(),icsImporta:()=>icsImporta().catch(x=>toast(falha(x),true)),editServico:()=>formServico(id),delServico:()=>removerServico(id).catch(x=>toast(falha(x),true)),novoBloq:()=>formBloq(a.dataset.data),delBloq:()=>confirmar('Remover este bloqueio?','O horário volta a ficar livre.','Remover',async()=>{const r=await sb.from('bloqueios').delete().eq('id',id);if(r.error)throw r.error;await recarregar();toast('Bloqueio removido.')}),
     metaProf:()=>formMetaProf(id),diaCol:()=>{const b=S.agDiaCol||hoje();S.agDiaCol=id==='0'?hoje():addDia(b,+id);render()},cobrarLink:()=>cobrarLink(id),balcao:()=>balcaoAbrir(),balcaoSair:()=>balcaoSair(),balcaoChegou:async()=>{const x=S.atendTodos.find(y=>y.id===id),c=x&&cli(x.clienteId);try{await filaMarca(id,'aguardando');toast('Chegada registrada'+(c?': '+c.nome:'')+'.')}catch(e){falha(e)}balcaoAtualiza()},novoAtend:()=>formAtend(null,a.dataset.cliente,a.dataset.data),receber:()=>formReceber(id),agVis:()=>{S.agVis=['mes','lista','fila','dia'].includes(id)?id:'sem';if(id!=='fila')LS.set('salao_ag_vis',S.agVis);render()},filaMarca:()=>filaMarca(id,a.dataset.st),reciboCom:()=>reciboCom(id),etqFiltro:()=>{S.etqFiltro=id||'';render()},galRemover:()=>confirmar('Remover esta foto?','Ela deixa de aparecer na página de agendamento.','Remover',()=>galRemover(id)),agMes:()=>{S.agMes=id==='0'?0:(S.agMes||0)+Number(id);S.agDia=null;render()},agDia:()=>{S.agDia=id;render()},agSem:()=>{S.agSem=id==='0'?0:(S.agSem||0)+Number(id);render()},meta:()=>formMeta(),imprimir:()=>window.print(),editAtend:()=>formAtend(id),delAtend:()=>pedirDelAtend(id),
     abrir:()=>{S.view='clientes';S.sel=id;render();window.scrollTo(0,0)},
     novoVale:()=>formVale(),delVale:()=>confirmar('Excluir este vale?','O valor volta a entrar na comissão a pagar.','Excluir',async()=>{const r=await sb.from('vales').delete().eq('id',id);if(r.error)throw r.error;await recarregar();toast('Vale excluído.')}),
@@ -5833,6 +5913,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.id==='ics-arq'){icsLe(t);return}
   if(t.id==='gal-f'){if(t.files&&t.files.length)galEnviar(t.files).then(()=>{t.value=''});return}
   if(t.id==='mesFiltro'){S.mesFiltro=t.value;render()}
   else if(t.id==='mesRel'){S.mesRel=t.value;render()}
