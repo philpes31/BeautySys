@@ -1517,7 +1517,7 @@ function telaLogin(){
   <label for="c-senha2">Repita a senha</label><input id="c-senha2" name="senha2" type="password" required minlength="8" autocomplete="new-password">
   <p class="erro" id="a-erro" role="alert"></p><div class="acts"><button class="btn">Criar conta</button></div></form>
   <div class="auth-links"><button class="linkbtn" data-auth="entrar">Já tenho conta</button></div>`);
-  if(m==='recuperar')return telaMarca(false,`<h2>Recuperar senha</h2><p class="muted">Enviamos um link para o seu e-mail.</p>
+  if(m==='recuperar')return telaMarca(false,`<h2>Recuperar senha</h2>${S.aviso?`<p class="erro" role="status">${esc(S.aviso)}</p>`:''}<p class="muted">Enviamos um link para o seu e-mail.</p>
   <form data-form="recuperar"><label for="r-email">E-mail</label><input id="r-email" name="email" type="email" required autocomplete="username" autocapitalize="none">
   <p class="erro" id="a-erro" role="alert"></p><div class="acts"><button class="btn">Enviar link</button></div></form>
   <div class="auth-links"><button class="linkbtn" data-auth="entrar">Voltar para entrar</button></div>`);
@@ -6145,7 +6145,10 @@ async function boot(){
   sb=window.supabase.createClient(CFG.url,CFG.anonKey);
   if(PUB_SLUG&&location.protocol!=='file:'&&!window.__SEM_REDIRECT){location.replace('/a/'+encodeURIComponent(PUB_SLUG));return}
   if(PUB_SLUG){S.pubSlug=PUB_SLUG;S.pronto=true;await carregarPublico();return}
-  try{const r=await sb.auth.getSession();S.sessao=(r&&r.data&&r.data.session)||null}catch(_){S.sessao=null}
+  const HASH=location.hash||'',SEARCH=location.search||'';
+  if(/type=recovery/.test(HASH))S.recuperando=true;
+  const linkRuim=/error_code=|error=access_denied/.test(HASH+SEARCH);
+  if(linkRuim){S.aviso='Esse link de recuperação venceu ou já foi usado. Peça um novo em "Esqueci a senha".';S.auth='recuperar';try{history.replaceState(null,'',location.pathname)}catch(_){}}
   sb.auth.onAuthStateChange((ev,ses)=>{
     const antes=!!S.sessao;S.sessao=ses||null;
     if(ev==='PASSWORD_RECOVERY'){S.recuperando=true;render()}
@@ -6153,6 +6156,8 @@ async function boot(){
     if(ses){setTimeout(iniciar,0)}else parar();
     if(antes!==!!ses)render();
   });
+  try{const r=await sb.auth.getSession();S.sessao=(r&&r.data&&r.data.session)||null}catch(_){S.sessao=null}
+  if(S.recuperando&&!S.sessao){S.recuperando=false;S.auth='recuperar';S.aviso='Esse link de recuperação venceu ou já foi usado. Peça um novo.'}
   S.pronto=true;render();
   if(S.sessao)iniciar();
 }
