@@ -728,6 +728,7 @@ async function recarregar(){
         let uso=null;try{const r4=await sb.rpc('whatsapp_uso');if(!r4.error&&r4.data)uso=r4.data}catch(_){}
         let wp=null;try{const r5=await sb.rpc('meu_whatsapp');if(!r5.error&&r5.data)wp=r5.data}catch(_){}
         try{const r6=await sb.rpc('whatsapp_geral_ligado');S.waGeral=r6.error?undefined:!!r6.data}catch(_){S.waGeral=undefined}
+        try{const r7=await sb.rpc('nf_status');S.nf=r7.error?null:r7.data}catch(_){S.nf=null}
         return Object.assign({},x,{agenda_config:x.agenda_config||{},_wa:wa,_mp:mpc,_gw:gw||(mpc?'mercadopago':''),_uso:uso,_wp:wp})}catch(_){S.semAg=true;return null}})(),
       S.legado?Promise.resolve([]):todos('vales').catch(()=>[]),
       S.legado?Promise.resolve([]):todos('cartoes_presente').catch(()=>{semC=true;return []}),
@@ -764,7 +765,7 @@ async function iniciar(){
   try{S.canal=sb.channel('salao-mudancas').on('postgres_changes',{event:'*',schema:'public'},agendar).subscribe()}catch(_){}
 }
 function parar(){
-  S.iniciado=false;S.waGeral=undefined;S.coms=undefined;S.mfaPed=false;S.mfaInfo=undefined;S.hist=undefined;S.got=false;S.push=null;S.anams=[];S.fotos=null;S.fotosUrl=null;S.fotosTs=null;S.semFotos=false;S.emCfg=undefined;S.clube=undefined;S.caixaDias=undefined;S.cxEsp=null;S.galeria=undefined;S.satisf=undefined;S.etqFiltro='';S.indic=undefined;S.contas=[];S.promos=[];S.cb={ativo:false,pct:5,desde:''};S.pvs=[];S.forns=[];S.semForn=false;S.vendas=[];S.clientes=[];S.atend=[];S.atendTodos=[];S.gastos=[];S.produtos=[];S.fichas=[];S.movs=[];S.sig='';S.sel=null;S.erro='';S.ctx=null;S.ctxPronto=false;S.ctxErro=false;S.suspenso=false;S.msgs=null;S.com=null;S.semCom=false;S.bloq=[];S.agCfg={};S.onl={slug:'',on:false,wa:null,mp:null};S.semOnline=false;S.pedidos=[];S.semBloq=false;S.semAg=false;S.semDur=false;S.semProc2=false;
+  S.iniciado=false;S.waGeral=undefined;S.nf=null;S.nfNotas=undefined;S.coms=undefined;S.mfaPed=false;S.mfaInfo=undefined;S.hist=undefined;S.got=false;S.push=null;S.anams=[];S.fotos=null;S.fotosUrl=null;S.fotosTs=null;S.semFotos=false;S.emCfg=undefined;S.clube=undefined;S.caixaDias=undefined;S.cxEsp=null;S.galeria=undefined;S.satisf=undefined;S.etqFiltro='';S.indic=undefined;S.contas=[];S.promos=[];S.cb={ativo:false,pct:5,desde:''};S.pvs=[];S.forns=[];S.semForn=false;S.vendas=[];S.clientes=[];S.atend=[];S.atendTodos=[];S.gastos=[];S.produtos=[];S.fichas=[];S.movs=[];S.sig='';S.sel=null;S.erro='';S.ctx=null;S.ctxPronto=false;S.ctxErro=false;S.suspenso=false;S.msgs=null;S.com=null;S.semCom=false;S.bloq=[];S.agCfg={};S.onl={slug:'',on:false,wa:null,mp:null};S.semOnline=false;S.pedidos=[];S.semBloq=false;S.semAg=false;S.semDur=false;S.semProc2=false;
   if(S.canal&&sb){try{sb.removeChannel(S.canal)}catch(_){}}
   S.canal=null;
 }
@@ -785,6 +786,7 @@ const ICONES={
   estoque:IC('<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>'),
   retornos:IC('<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/>'),
   relatorios:IC('<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>'),
+  notafiscal:IC('<path d="M7 3h8l4 4v14H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>'),
   ajuda:IC('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.8"/><path d="M12 16.6v.1"/>'),
   backup:IC('<path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/>'),
   plataforma:IC('<path d="M12 3 4 6.5v5.3c0 4.4 3.1 7.4 8 9.2 4.9-1.8 8-4.8 8-9.2V6.5z"/><path d="m9 12 2.2 2.2L15.5 10"/>'),
@@ -805,7 +807,7 @@ function cabecalho(){
   const n=(k,a,b)=>`${k} ${k===1?a:b}`;
   const T={inicio:['Início','Resumo do mês e do dia'],agenda:['Agenda','Semana, horários e lembretes de amanhã'],clientes:['Clientes',n(S.clientes.length,'cadastrada','cadastradas')],atendimentos:['Atendimentos',n(S.atend.length,'registro','registros')+' e lembretes de WhatsApp'],
     despesas:['Despesas','Contas do salão: aluguel, luz, água, anúncios…'],estoque:['Estoque','Produtos, fichas técnicas e custo por atendimento'],promocoes:['Promoções','Cupons de desconto e cashback das clientes'],vendas:['Vendas','Produtos que você vende: shampoo, perfume, pomada, balm…'],retornos:['Retornos','Clientes para chamar de volta'],
-    relatorios:['Relatórios','Faturamento, despesas e resultado'],horarios:['Horários','Serviços, expediente de cada profissional e folgas'],equipe:['Equipe','Quem usa o sistema e o que cada pessoa pode ver'],plataforma:['Plataforma','Salões, assinaturas e pagamentos do Agendio'],ajuda:['Ajuda','Fale com o suporte do Agendio'],mensagens:['Mensagens','Textos enviados às clientes pelo WhatsApp'],salao:['Salão','Dados, logotipo e cor da sua marca'],backup:['Backup','Planilha Excel e cópia de segurança']}[S.view]||['',''];
+    relatorios:['Relatórios','Faturamento, despesas e resultado'],notafiscal:['Nota fiscal','Emita a nota de serviço dos atendimentos'],horarios:['Horários','Serviços, expediente de cada profissional e folgas'],equipe:['Equipe','Quem usa o sistema e o que cada pessoa pode ver'],plataforma:['Plataforma','Salões, assinaturas e pagamentos do Agendio'],ajuda:['Ajuda','Fale com o suporte do Agendio'],mensagens:['Mensagens','Textos enviados às clientes pelo WhatsApp'],salao:['Salão','Dados, logotipo e cor da sua marca'],backup:['Backup','Planilha Excel e cópia de segurança']}[S.view]||['',''];
   let d=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});d=d.charAt(0).toUpperCase()+d.slice(1);
   const tn=S.ctx&&S.ctx.tenant,fx=faixaCobranca(tn);
   return fx+`<div class="page-head"><div><h1>${esc(T[0])}</h1><p class="muted">${esc(T[1])}</p></div><div class="muted hoje">${esc(d)}</div></div>`;
@@ -841,10 +843,10 @@ function render(){
 function renderTop(){
   const logado=!!S.sessao&&!S.recuperando&&!S.mfaPed&&S.ctxPronto&&temAcesso();
   document.body.classList.toggle('logado',logado);
-  const t=[['inicio','Início'],['agenda','Agenda'],['clientes','Clientes'],['atendimentos','Atendimentos'],['vendas','Vendas'],['promocoes','Promoções'],['retornos','Retornos'],['despesas','Despesas'],['estoque','Estoque'],['fornecedores','Fornecedores'],['relatorios','Relatórios'],['equipe','Equipe'],['mensagens','Mensagens'],['salao','Salão'],['horarios','Horários'],['plataforma','Plataforma'],['backup','Backup'],['ajuda','Ajuda']];
+  const t=[['inicio','Início'],['agenda','Agenda'],['clientes','Clientes'],['atendimentos','Atendimentos'],['vendas','Vendas'],['promocoes','Promoções'],['retornos','Retornos'],['despesas','Despesas'],['estoque','Estoque'],['fornecedores','Fornecedores'],['relatorios','Relatórios'],['notafiscal','Nota fiscal'],['equipe','Equipe'],['mensagens','Mensagens'],['salao','Salão'],['horarios','Horários'],['plataforma','Plataforma'],['backup','Backup'],['ajuda','Ajuda']];
   $('tabs').hidden=!logado;
   $('tabs').innerHTML=logado?t.filter(([k])=>podeVer(k)).map(([k,l],i,a)=>{
-    const GEST=['despesas','estoque','fornecedores','relatorios','equipe','mensagens','salao','horarios','plataforma','backup','ajuda'];
+    const GEST=['despesas','estoque','fornecedores','relatorios','notafiscal','equipe','mensagens','salao','horarios','plataforma','backup','ajuda'];
     const pr=a.find(x=>GEST.includes(x[0])),g=(k==='inicio'||(pr&&k===pr[0]))?`<span class="grp" aria-hidden="true">${k==='inicio'?'Dia a dia':'Gestão'}</span>`:'';
     const nb=k==='ajuda'?S.aj.pend:k==='plataforma'?S.pl.pend:0;return g+`<button data-go="${k}" ${S.view===k?'aria-current="page"':''}${nb?` data-n="${nb}"`:''}>${ICONES[k]}<span>${l}</span></button>`}).join(''):'';
   const vis=logado?t.filter(([k])=>podeVer(k)):[],prim=['inicio','agenda','clientes','atendimentos','plataforma','relatorios'].filter(k=>vis.some(x=>x[0]===k)).slice(0,4),resto=vis.filter(x=>!prim.includes(x[0]));
@@ -892,6 +894,7 @@ function conteudo(){
   if(v==='promocoes')return telaPromocoes();
   if(v==='retornos')return telaRet()+blocoSumidas()+blocoSatisf();
   if(v==='relatorios')return telaRel();
+  if(v==='notafiscal'&&podeVer('notafiscal'))return telaNf();
   if(v==='plataforma'&&ehAdmin())return telaPlataforma();
   if(v==='ajuda')return telaAjuda();
   if(v==='mensagens')return telaMensagens();
@@ -902,7 +905,7 @@ function conteudo(){
 }
 const NV=k=>S.ctx?((S.ctx.permissoes&&S.ctx.permissoes[k])||'nenhum'):'escrita';
 const ROTAS={mensagens:'config',equipe:'equipe',salao:'config',horarios:'config',clientes:'clientes',agenda:'agenda',atendimentos:'agenda',vendas:'agenda',promocoes:'agenda',retornos:'clientes',despesas:'financeiro',relatorios:'financeiro',estoque:'estoque',fornecedores:'estoque',backup:'config'};
-const podeVer=v=>v==='plataforma'?ehAdmin():(!temSalao()&&ehAdmin())?false:(S.legado&&(v==='equipe'||v==='salao'||v==='horarios'||v==='ajuda'||v==='vendas'||v==='promocoes'))?false:(v==='vendas'&&!recOk('vendas'))?false:(v==='promocoes'&&!recOk('promocoes'))?false:(!ROTAS[v]||NV(ROTAS[v])!=='nenhum');
+const podeVer=v=>v==='plataforma'?ehAdmin():v==='notafiscal'?(!!(S.nf&&S.nf.liberado)&&NV('financeiro')!=='nenhum'):(!temSalao()&&ehAdmin())?false:(S.legado&&(v==='equipe'||v==='salao'||v==='horarios'||v==='ajuda'||v==='vendas'||v==='promocoes'))?false:(v==='vendas'&&!recOk('vendas'))?false:(v==='promocoes'&&!recOk('promocoes'))?false:(!ROTAS[v]||NV(ROTAS[v])!=='nenhum');
 const temSalao=()=>S.legado||!!(S.ctx&&S.ctx.tenant);
 const ehAdmin=()=>!!(S.ctx&&S.ctx.admin);
 const temAcesso=()=>temSalao()||ehAdmin();
@@ -2160,7 +2163,7 @@ async function carregarPlataforma(){
     const e=[i,sl,cr,pl,pg,lg].find(x=>x.error);if(e)throw e.error;
     S.pl=Object.assign(S.pl,{ok:true,erro:false,ind:i.data,saloes:sl.data||[],cresc:cr.data||[],planos:pl.data||[],pags:pg.data||[],logs:lg.data||[]});
   }catch(_){S.pl.erro=true;S.pl.ok=true}
-  try{const [al,cb,cp]=await Promise.all([sb.rpc('plataforma_alertas'),sb.rpc('plataforma_ler_cobranca'),sb.rpc('plataforma_cupons')]);S.pl.alertas=al.error?null:(al.data||[]);S.pl.cob=cb.error?null:cb.data;S.pl.cupons=cp.error?null:(cp.data||[]);try{const wg=await sb.rpc('whatsapp_geral_ligado');S.pl.wg=wg.error?undefined:!!wg.data;if(S.pl.wg!==undefined)S.waGeral=S.pl.wg}catch(_){S.pl.wg=undefined}}catch(_){S.pl.alertas=null;S.pl.cob=null;S.pl.cupons=null}
+  try{const [al,cb,cp]=await Promise.all([sb.rpc('plataforma_alertas'),sb.rpc('plataforma_ler_cobranca'),sb.rpc('plataforma_cupons')]);S.pl.alertas=al.error?null:(al.data||[]);S.pl.cob=cb.error?null:cb.data;S.pl.cupons=cp.error?null:(cp.data||[]);try{const wg=await sb.rpc('whatsapp_geral_ligado');S.pl.wg=wg.error?undefined:!!wg.data;if(S.pl.wg!==undefined)S.waGeral=S.pl.wg}catch(_){S.pl.wg=undefined}try{const ng=await sb.rpc('nota_fiscal_geral_ligado');S.pl.nfg=ng.error?undefined:!!ng.data;const nl=await sb.rpc('plataforma_nf_saloes');S.pl.nfl=nl.error?[]:(nl.data||[]).map(x=>x.tenant_id)}catch(_){S.pl.nfg=undefined}}catch(_){S.pl.alertas=null;S.pl.cob=null;S.pl.cupons=null}
   if(S.view==='plataforma')render();
 }
 function headPlataforma(){return `<div class="page-head"><div><h1>Plataforma</h1><p class="muted">Salões, assinaturas e pagamentos do Agendio</p></div></div>`}
@@ -2236,7 +2239,7 @@ function plPainel(){
   return `<div class="stats">${k(i.saloes||0,'salões cadastrados')}${k(i.ativos||0,'assinantes ativos')}${k(i.em_teste||0,'em período de teste')}${k(i.vencidos||0,'assinaturas vencidas')}</div>
   <div class="stats">${k(i.cancelados||0,'canceladas')}${k(i.bloqueados||0,'bloqueadas')}${k(brl(i.mrr||0),'receita mensal (MRR)')}${k(brl(i.arr||0),'receita anual (ARR)')}</div>
   <div class="row-actions" style="margin:6px 0 16px"><button class="btn ghost" data-act="plSituacoes">Atualizar situações</button><button class="btn ghost" data-act="plCobrancas">Gerar cobranças</button><button class="btn" data-act="plNovoSalao">Cadastrar salão</button></div>
-  ${plWaGeral()}${plAlertas()}${plPedidos()}
+  ${plWaGeral()}${plNotaFiscal()}${plAlertas()}${plPedidos()}
   ${plDiag()}
   <p class="muted" style="font-size:13px">MRR soma o valor do plano dos salões com assinatura ativa. "Atualizar situações" marca como vencidos os salões com data passada. "Gerar cobranças" cria a mensalidade de cada salão ativo que não tem cobrança em aberto.</p>${g}`;
 }
@@ -2328,9 +2331,10 @@ function plAuditoria(){
 
 const brl3=v=>'R$ '+Number(v||0).toFixed(2).replace('.',',');
 const custoMsg=(preco,uso)=>`<div class="custo-msg" role="note"><span class="custo-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.3A8.5 8.5 0 1 1 20.5 11.5z"/></svg></span><div><b>Custo das mensagens</b><div class="muted">WhatsApp ${brl3(preco)} por mensagem enviada · cobrado no início do mês seguinte${uso&&uso.enviadas!=null?` · neste mês: ${uso.enviadas} ${uso.enviadas===1?'mensagem':'mensagens'} (${brl3(uso.total)})`:''}</div></div></div>`;
-const RECURSOS={estoque:'Estoque e fichas técnicas',financeiro:'Despesas e relatórios',comissoes:'Comissão por profissional',mensagens:'Textos editáveis das mensagens',vendas:'Venda de produtos (revenda com controle de estoque)',promocoes:'Cupons de desconto e cashback para fidelizar clientes',whatsapp_auto:'WhatsApp automático (lembretes enviados sozinhos)'};
+const RECURSOS={estoque:'Estoque e fichas técnicas',financeiro:'Despesas e relatórios',comissoes:'Comissão por profissional',mensagens:'Textos editáveis das mensagens',vendas:'Venda de produtos (revenda com controle de estoque)',promocoes:'Cupons de desconto e cashback para fidelizar clientes',whatsapp_auto:'WhatsApp automático (lembretes enviados sozinhos)',nota_fiscal:'Nota fiscal de serviço (NFS-e)'};
+const OPTIN=['whatsapp_auto','nota_fiscal'];
 const waOff=()=>S.waGeral===false;
-const recTxt=p=>Object.keys(RECURSOS).filter(k=>k!=='whatsapp_auto'&&p.recursos&&p.recursos[k]===false).map(k=>' · sem '+RECURSOS[k].toLowerCase()).join('')+(!waOff()&&p.recursos&&p.recursos.whatsapp_auto===true?' · com WhatsApp automático'+(Number(p.preco_mensagem)>0?' ('+brl3(p.preco_mensagem)+' por mensagem)':''):'');
+const recTxt=p=>Object.keys(RECURSOS).filter(k=>!OPTIN.includes(k)&&p.recursos&&p.recursos[k]===false).map(k=>' · sem '+RECURSOS[k].toLowerCase()).join('')+(!waOff()&&p.recursos&&p.recursos.whatsapp_auto===true?' · com WhatsApp automático'+(Number(p.preco_mensagem)>0?' ('+brl3(p.preco_mensagem)+' por mensagem)':''):'')+(S.nf&&S.nf.geral===false?'':(p.recursos&&p.recursos.nota_fiscal===true?' · com nota fiscal':''));
 const recAuto=()=>{const r=S.ctx&&S.ctx.plano&&S.ctx.plano.recursos;return !!(r&&r.whatsapp_auto===true)};
 const recOk=k=>{const r=S.ctx&&S.ctx.plano&&S.ctx.plano.recursos;return !r||r[k]!==false};
 function tabelaPlanos(L,atual){
@@ -2339,13 +2343,13 @@ function tabelaPlanos(L,atual){
   const th=p=>`<th class="${atual&&p.id===atual?'cmp-atual':''}">${esc(p.nome)}${atual&&p.id===atual?'<span class="cmp-tag">Seu plano</span>':''}${p.ativo===false?'<span class="cmp-tag" style="color:var(--amber)">Inativo</span>':''}</th>`;
   const lin=(t,f)=>`<tr><th scope="row">${t}</th>${L.map(p=>`<td class="${atual&&p.id===atual?'cmp-atual':''}">${f(p)}</td>`).join('')}</tr>`;
   const sim='<span class="sim" aria-label="Incluído">✓</span>',nao='<span class="nao" aria-label="Não incluído">—</span>';
-  const temRec=(p,k)=>k==='whatsapp_auto'?!!(p.recursos&&p.recursos[k]===true):!(p.recursos&&p.recursos[k]===false);
+  const temRec=(p,k)=>OPTIN.includes(k)?!!(p.recursos&&p.recursos[k]===true):!(p.recursos&&p.recursos[k]===false);
   return `<div class="cmp-wrap" role="region" aria-label="Comparação dos planos" tabindex="0"><table class="cmp"><thead><tr><th scope="col"><span class="sr">Plano</span></th>${L.map(th).join('')}</tr></thead><tbody>
   ${lin('Preço por mês',p=>`<span class="cmp-preco">${brl(p.preco_mensal)}</span>`)}
   ${lin('Usuários',p=>esc(p.max_usuarios))}
   ${lin('Profissionais',p=>esc(p.max_profissionais))}
   ${lin('Teste grátis',p=>Number(p.trial_dias)>0?esc(p.trial_dias)+' dias':nao)}
-  ${Object.keys(RECURSOS).filter(k=>!(waOff()&&k==='whatsapp_auto')).map(k=>lin(esc(RECURSOS[k].replace(/ \(.*\)$/,'')),p=>temRec(p,k)?sim:nao)).join('')}
+  ${Object.keys(RECURSOS).filter(k=>!(waOff()&&k==='whatsapp_auto')&&!(k==='nota_fiscal'&&S.nf&&S.nf.geral===false)).map(k=>lin(esc(RECURSOS[k].replace(/ \(.*\)$/,'')),p=>temRec(p,k)?sim:nao)).join('')}
   ${waOff()?'':lin('Mensagem de WhatsApp',p=>p.recursos&&p.recursos.whatsapp_auto===true?(Number(p.preco_mensagem)>0?esc(brl3(p.preco_mensagem))+' cada':'Grátis'):nao)}
   </tbody></table></div>`;
 }
@@ -2364,7 +2368,7 @@ function formPlano(id){
   <label for="pp-pm">Preço por mensagem de WhatsApp (R$)</label><input id="pp-pm" name="preco_mensagem" type="number" step="0.01" min="0" max="5" inputmode="decimal" placeholder="0,10" value="${esc(p.preco_mensagem||0)}"><p class="muted" style="margin:2px 0 8px;font-size:13px">Só vale se o recurso WhatsApp automático estiver marcado. Cada mensagem enviada é somada e cobrada no mês seguinte. O custo da Meta é de cerca de R$ 0,04.</p>
   <div class="g2"><div><label for="pp-u">Usuários *</label><input id="pp-u" name="max_usuarios" type="number" min="1" required value="${esc(p.max_usuarios)}"></div><div><label for="pp-p">Profissionais *</label><input id="pp-p" name="max_profissionais" type="number" min="0" required value="${esc(p.max_profissionais)}"></div></div>
   <h3 style="margin:14px 0 4px;font-size:15px">Recursos liberados</h3>
-  ${Object.keys(RECURSOS).map(k=>`<label class="chk"><input type="checkbox" name="rec_${k}" ${(k==='whatsapp_auto'?p.recursos&&p.recursos[k]===true:!(p.recursos&&p.recursos[k]===false))?'checked':''}> ${RECURSOS[k]}</label>`).join('')}
+  ${Object.keys(RECURSOS).map(k=>`<label class="chk"><input type="checkbox" name="rec_${k}" ${(OPTIN.includes(k)?p.recursos&&p.recursos[k]===true:!(p.recursos&&p.recursos[k]===false))?'checked':''}> ${RECURSOS[k]}</label>`).join('')}
   <label class="chk"><input type="checkbox" name="ativo" ${p.ativo?'checked':''}> Plano ativo (pode ser contratado)</label>
   <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Salvar plano</button></div></form>`);
 }
@@ -4490,6 +4494,113 @@ async function icsImporta(){
     $('dlg').close();S.icsL=null;await recarregar();render();toast(rows.length===1?'1 evento importado.':rows.length+' eventos importados.');
   }finally{S.busy=false}
 }
+
+/* ===== Nota fiscal de serviço (NFS-e) ===== */
+function plNotaFiscal(){
+  const v=S.pl.nfg;
+  if(v===undefined)return `<div class="panel" style="margin-bottom:14px"><b>Nota fiscal</b><p class="muted" style="margin:4px 0 0">Ainda não disponível. Aplique a migração 86 no Supabase e recarregue.</p></div>`;
+  const lib=new Set(S.pl.nfl||[]);
+  const lista=v?`<details style="margin-top:10px"><summary>Salões que usam a conta do Agendio para emitir (${lib.size})</summary><p class="muted" style="margin:6px 0">Por padrão cada salão usa a própria chave do Focus NFe. Marque aqui os salões que podem emitir pela conta do Agendio.</p><div class="list" style="max-height:240px;overflow:auto">${S.pl.saloes.map(x=>`<label class="chk" style="padding:6px 0"><input type="checkbox" data-act="plNfSalao" data-id="${esc(x.id)}" data-on="${lib.has(x.id)?'1':'0'}" ${lib.has(x.id)?'checked':''}> ${esc(x.nome)}</label>`).join('')||'<p class="muted">Nenhum salão.</p>'}</div></details>`:'';
+  return `<div class="panel" style="margin-bottom:14px"><b>Nota fiscal (chave geral)</b>
+  <p class="muted" style="margin:4px 0 8px;max-width:640px">${v?'Ligado: os salões cujo plano inclui "Nota fiscal de serviço" veem a aba Nota fiscal e podem emitir.':'Desligado: nenhum salão vê a aba Nota fiscal, mesmo que o plano inclua. Marque o recurso nos planos antes de ligar.'}</p>
+  <div class="row-actions"><button class="btn${v?' ghost':''}" data-act="plNfGeral">${v?'Desligar a nota fiscal':'Ligar a nota fiscal'}</button></div>${lista}</div>`;
+}
+async function salvarNfGeral(){
+  const ativo=!S.pl.nfg;
+  const go=async()=>{const r=await sb.rpc('plataforma_nota_fiscal_definir',{p_ativo:ativo});if(r.error)throw erroUi(falha(r.error));S.pl.nfg=ativo;toast(ativo?'Nota fiscal ligada.':'Nota fiscal desligada.');render()};
+  if(ativo)confirmar('Ligar a nota fiscal?','Os salões cujo plano inclui nota fiscal passam a ver a aba e podem emitir notas.','Ligar',go);else await go().catch(e=>toast(e.message||falha(e),true));
+}
+async function plNfSalao(id,on){
+  const r=await sb.rpc('plataforma_nf_salao',{p_tenant:id,p_liberada:on});if(r.error)throw erroUi(falha(r.error));
+  const s=new Set(S.pl.nfl||[]);if(on)s.add(id);else s.delete(id);S.pl.nfl=[...s];toast(on?'Salão liberado para a conta do Agendio.':'Salão volta a usar a própria chave.');render();
+}
+const NF_ST={processando:'Processando',autorizada:'Autorizada',erro:'Com erro',cancelada:'Cancelada'};
+async function nfApi(a,corpo){
+  const ses=await sb.auth.getSession(),tk=ses&&ses.data&&ses.data.session&&ses.data.session.access_token;
+  if(!tk)throw erroUi('Entre de novo para continuar.');
+  const r=await fetch('/api/x?a='+a,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(corpo||{})});
+  let j=null;try{j=await r.json()}catch(_){}
+  if(!r.ok||!j||j.erro)throw erroUi((j&&j.erro)||('Não foi possível concluir (código '+r.status+').'));
+  return j;
+}
+async function nfCarrega(){
+  if(S.nfBusy)return;S.nfBusy=true;
+  try{
+    const [a,b]=await Promise.all([sb.from('notas_fiscais').select('*').order('criado_em',{ascending:false}).limit(100),sb.rpc('nf_status')]);
+    S.nfNotas=a.error?[]:(a.data||[]);S.nfErro=!!a.error;if(!b.error)S.nf=b.data;
+  }catch(_){S.nfNotas=[];S.nfErro=true}
+  S.nfBusy=false;if(S.view==='notafiscal')render();
+}
+function telaNf(){
+  if(S.nfNotas===undefined){nfCarrega();return '<p class="muted">Carregando…</p>'}
+  const n=S.nf||{},c=n.config||null,pode=!!n.pode_editar,pronto=!!(c&&c.cnpj&&(c.modo==='plataforma'||n.tem_token));
+  const teste=c&&c.ambiente!=='producao';
+  const dados=c&&c.cnpj?`<p class="muted" style="margin:4px 0 0">CNPJ ${esc(fmtCnpj?fmtCnpj(c.cnpj):c.cnpj)} · município ${esc(c.codigo_municipio||'—')} · ISS ${esc(String(c.aliquota||0).replace('.',','))}% · ${c.modo==='plataforma'?'emite pela conta do Agendio':n.tem_token?'chave do Focus NFe conectada':'<b>falta conectar a chave do Focus NFe</b>'}</p>`:'<p class="muted" style="margin:4px 0 0">Preencha os dados fiscais do salão para começar.</p>';
+  const L=S.nfNotas||[];
+  const lista=L.length?`<div class="list">${L.map(x=>`<div class="item"><div class="grow"><div class="t">${esc(x.tomador_nome)} · ${esc(brl(x.valor))}</div><div class="muted">${esc(fd(String(x.criado_em).slice(0,10)))}${x.numero?' · nº '+esc(x.numero):''} · <span class="tag${x.status==='erro'?' late':''}">${esc(NF_ST[x.status]||x.status)}</span>${x.ambiente!=='producao'?' <span class="tag">teste</span>':''}${x.erro?'<br>'+esc(x.erro):''}</div></div><div class="item-acts">${x.status==='processando'?`<button class="btn ghost sm" data-act="nfConsulta" data-id="${esc(x.id)}">Atualizar</button>`:''}${x.status==='autorizada'&&/^https:\/\//.test(x.link_pdf||'')?`<a class="btn ghost sm" href="${esc(x.link_pdf)}" target="_blank" rel="noopener">Ver nota</a>`:''}${x.status==='autorizada'&&pode?`<button class="btn ghost sm" data-act="nfCancela" data-id="${esc(x.id)}">Cancelar</button>`:''}</div></div>`).join('')}</div>`:'<p class="muted">Nenhuma nota emitida ainda.</p>';
+  return `${teste&&c&&c.cnpj?'<div class="panel" role="status" style="margin-bottom:12px"><b>Modo de testes.</b> As notas emitidas agora não têm valor fiscal. Quando tudo estiver certo, mude o ambiente para produção em "Dados fiscais".</div>':''}
+  <div class="panel" style="margin-bottom:14px"><b>Dados fiscais</b>${dados}${pode?`<div class="row-actions" style="margin-top:10px"><button class="btn ghost" data-act="nfCfg">Dados fiscais</button>${c&&c.modo!=='plataforma'?'<button class="btn ghost" data-act="nfToken">Chave do Focus NFe</button>':''}</div>`:'<p class="muted">Só quem administra o financeiro pode alterar.</p>'}</div>
+  <div class="bar"><h3 style="margin:0">Notas emitidas</h3>${pode?`<button class="btn" data-act="nfEmitir" ${pronto?'':'disabled'}>Emitir nota</button>`:''}<button class="btn ghost" data-act="nfRecarrega">Atualizar lista</button></div>
+  ${S.nfErro?'<p class="erro" style="display:block">Não foi possível carregar as notas.</p>':''}${lista}
+  <p class="muted" style="font-size:13px;margin-top:12px">As notas são emitidas pelo Focus NFe e enviadas à prefeitura. O salão precisa ter o certificado digital A1 cadastrado no Focus NFe. O Agendio não guarda o certificado.</p>`;
+}
+function formNfCfg(){
+  const n=S.nf||{},c=n.config||{},t=S.ctx&&S.ctx.tenant||{};
+  const cj=c.cnpj||(t.doc_tipo==='cnpj'?String(t.documento||'').replace(/\D/g,''):'');
+  abrir(`<h2>Dados fiscais</h2><form data-form="nfcfg">
+  <label for="nf-modo">Como emitir</label><select id="nf-modo" name="modo"><option value="salao" ${c.modo!=='plataforma'?'selected':''}>Com a minha conta no Focus NFe</option>${c.plataforma_liberada?`<option value="plataforma" ${c.modo==='plataforma'?'selected':''}>Pela conta do Agendio</option>`:''}</select>
+  <label for="nf-amb">Ambiente</label><select id="nf-amb" name="ambiente"><option value="homologacao" ${c.ambiente!=='producao'?'selected':''}>Testes (sem valor fiscal)</option><option value="producao" ${c.ambiente==='producao'?'selected':''}>Produção (valem de verdade)</option></select>
+  <label for="nf-cnpj">CNPJ do salão *</label><input id="nf-cnpj" name="cnpj" required inputmode="numeric" maxlength="18" value="${esc(cj)}">
+  <div class="grid2"><div><label for="nf-im">Inscrição municipal</label><input id="nf-im" name="inscricao_municipal" maxlength="20" value="${esc(c.inscricao_municipal||'')}"></div><div><label for="nf-mun">Código do município (IBGE) *</label><input id="nf-mun" name="codigo_municipio" required inputmode="numeric" maxlength="7" value="${esc(c.codigo_municipio||'')}"></div></div>
+  <label for="nf-reg">Regime</label><select id="nf-reg" name="regime">${[['mei','MEI'],['simples','Simples Nacional'],['presumido','Lucro presumido'],['real','Lucro real']].map(([v,l])=>`<option value="${v}" ${(c.regime||'simples')===v?'selected':''}>${l}</option>`).join('')}</select>
+  <div class="grid2"><div><label for="nf-item">Item da lista de serviços</label><input id="nf-item" name="item_lista_servico" maxlength="5" placeholder="6.02" value="${esc(c.item_lista_servico||'')}"></div><div><label for="nf-ctm">Código tributário do município</label><input id="nf-ctm" name="codigo_tributario_municipio" maxlength="20" value="${esc(c.codigo_tributario_municipio||'')}"></div></div>
+  <p class="muted" style="margin:2px 0 8px;font-size:13px">Cabeleireiro, manicure e pedicure: item 6.01. Esteticista, depilação e tratamento de pele: item 6.02. Confirme com o seu contador.</p>
+  <div class="grid2"><div><label for="nf-al">Alíquota do ISS (%)</label><input id="nf-al" name="aliquota" type="number" step="0.01" min="0" max="10" value="${esc(c.aliquota!==undefined?c.aliquota:'')}"></div><div><label class="chk" style="margin-top:28px"><input type="checkbox" name="iss_retido" ${c.iss_retido?'checked':''}> ISS retido pelo tomador</label></div></div>
+  <label for="nf-disc">Texto padrão da nota</label><textarea id="nf-disc" name="discriminacao" rows="2" maxlength="500">${esc(c.discriminacao||'Serviços de beleza e estética')}</textarea>
+  <p class="erro" id="a-erro" role="alert"></p><div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Salvar</button></div></form>`);
+}
+async function salvarNfCfg(d){
+  const p={modo:d.modo,ambiente:d.ambiente,cnpj:d.cnpj,inscricao_municipal:d.inscricao_municipal,codigo_municipio:d.codigo_municipio,regime:d.regime,item_lista_servico:d.item_lista_servico,codigo_tributario_municipio:d.codigo_tributario_municipio,aliquota:d.aliquota||'0',iss_retido:d.iss_retido==='on',discriminacao:d.discriminacao};
+  const r=await sb.rpc('nf_salvar_config',{p});if(r.error)throw r.error;
+  $('dlg').close();S.nfNotas=undefined;render();toast('Dados fiscais salvos.');
+}
+function formNfToken(){
+  const n=S.nf||{};
+  abrir(`<h2>Chave do Focus NFe</h2><form data-form="nftoken"><p class="muted">Crie a conta em focusnfe.com.br, cadastre o seu CNPJ e o certificado digital e copie o token do ambiente que você escolheu (testes ou produção). Cole abaixo. A chave fica guardada com segurança e não aparece de novo.</p>
+  <label for="nf-tk">Token ${n.tem_token?'(já conectado, cole outro para trocar)':''}</label><input id="nf-tk" name="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <p class="erro" id="a-erro" role="alert"></p><div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button>${n.tem_token?'<button type="button" class="btn ghost" data-act="nfTokenSai">Remover</button>':''}<button class="btn">Conectar</button></div></form>`);
+}
+async function salvarNfToken(d){
+  await nfApi('nf-conectar',{token:String(d.token||'').trim()});
+  $('dlg').close();S.nfNotas=undefined;render();toast('Chave conectada.');
+}
+function formNfEmitir(){
+  const lim=new Date();lim.setDate(lim.getDate()-90);const ini=lim.toISOString().slice(0,10);
+  const L=(S.atend||[]).filter(a=>a.data>=ini&&a.status!=='cancelado'&&a.status!=='faltou'&&(Number(a.valor)||0)>0).sort((a,b)=>String(b.data).localeCompare(String(a.data))).slice(0,60);
+  S.nfAt=L;
+  abrir(`<h2>Emitir nota</h2><form data-form="nfemitir">
+  <label for="nf-at">Preencher a partir de um atendimento (opcional)</label><select id="nf-at" name="atendimento_id"><option value="">Digitar manualmente</option>${L.map((a,i)=>{const c=cli(a.cliente_id);return `<option value="${esc(a.id)}">${esc(fd(a.data))} · ${esc(c?c.nome:'—')} · ${esc(a.procedimento||'')} · ${esc(brl(a.valor))}</option>`}).join('')}</select>
+  <label for="nf-nome">Nome de quem recebe a nota *</label><input id="nf-nome" name="nome" required maxlength="120">
+  <div class="grid2"><div><label for="nf-doc">CPF ou CNPJ</label><input id="nf-doc" name="doc" inputmode="numeric" maxlength="18"></div><div><label for="nf-em">E-mail</label><input id="nf-em" name="email" type="email" maxlength="120"></div></div>
+  <label for="nf-val">Valor (R$) *</label><input id="nf-val" name="valor" type="number" step="0.01" min="0.01" required>
+  <label for="nf-ds">Descrição do serviço</label><textarea id="nf-ds" name="descricao" rows="2" maxlength="500" placeholder="${esc((S.nf&&S.nf.config&&S.nf.config.discriminacao)||'Serviços de beleza e estética')}"></textarea>
+  <p class="erro" id="a-erro" role="alert"></p><div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Emitir</button></div></form>`);
+}
+async function salvarNfEmitir(d){
+  const j=await nfApi('nf-emitir',{atendimento_id:d.atendimento_id,nome:d.nome,doc:d.doc,email:d.email,valor:d.valor,descricao:d.descricao});
+  $('dlg').close();S.nfNotas=undefined;render();toast('Nota enviada para a prefeitura. Toque em Atualizar em instantes.');
+}
+async function nfConsulta(id){
+  await nfApi('nf-consultar',{id});S.nfNotas=undefined;render();toast('Situação atualizada.');
+}
+function formNfCancela(id){
+  abrir(`<h2>Cancelar nota</h2><form data-form="nfcancela" data-id="${esc(id)}"><p class="muted">O cancelamento é enviado à prefeitura e nem toda cidade aceita depois de alguns dias.</p>
+  <label for="nf-j">Motivo (15 a 255 letras) *</label><textarea id="nf-j" name="justificativa" rows="3" required minlength="15" maxlength="255"></textarea>
+  <p class="erro" id="a-erro" role="alert"></p><div class="acts"><button type="button" class="btn ghost" data-act="fechar">Voltar</button><button class="btn">Cancelar nota</button></div></form>`);
+}
+async function salvarNfCancela(id,d){
+  await nfApi('nf-cancelar',{id,justificativa:d.justificativa});$('dlg').close();S.nfNotas=undefined;render();toast('Nota cancelada.');
+}
 async function salvarBloq(d){
   const dia=d.dia==='on',o={profissional:d.profissional||'',data:d.data,motivo:String(d.motivo||'').trim().slice(0,120)};
   if(!o.data)throw erroUi('Informe a data.');
@@ -5865,7 +5976,7 @@ document.addEventListener('click',e=>{
     pedePlano:()=>{const p=(S.assin&&S.assin.planos||[]).find(x=>x.id===id);if(!p)return;confirmar('Pedir o plano '+p.nome+'?','Avisamos a equipe do Agendio, que conclui a troca e envia a cobrança.','Pedir plano',async()=>{const r=await sb.rpc('solicitar_plano',{p_plano:id,p_msg:''});if(r.error)throw r.error;toast('Pedido enviado.')})},
     insVar:()=>{const t=$('mg-'+id);if(!t)return;const v='{'+a.dataset.v+'}',i=t.selectionStart??t.value.length,f=t.selectionEnd??i;t.value=t.value.slice(0,i)+v+t.value.slice(f);t.focus();t.selectionStart=t.selectionEnd=i+v.length;t.dispatchEvent(new Event('input',{bubbles:true}))},
     padraoMsg:()=>{const t=$('mg-'+id);if(!t)return;t.value=MSG_DEF[id].d;t.dispatchEvent(new Event('input',{bubbles:true}))},
-    plWaGeral:()=>salvarWaGeral(),plAba:()=>{S.pl.aba=id;S.pl.lim=60;render();if(id==='suporte')carregarChamadosPl();if(id==='metricas'&&!S.pl.met)carregarMetricas();if(id==='site'&&!S.pl.site)carregarSite()},chNovo:()=>formChamado(),plDiag:()=>rodarDiag(),plEmailTeste:()=>enviarEmailTeste(),plMet:()=>carregarMetricas(true),chAbrir:()=>chAbrir(id,a.dataset.adm==='1'),chEnviar:()=>chEnviar(!!a.dataset.resolver),chFechar:()=>$('dlg').close(),ajRecarrega:()=>{S.aj.ok=false;render();carregarAjuda()},plRecarrega:()=>{S.pl.ok=false;render();carregarPlataforma()},
+    plWaGeral:()=>salvarWaGeral(),plNfGeral:()=>salvarNfGeral().catch(x=>toast(falha(x),true)),plNfSalao:()=>plNfSalao(id,a.dataset.on!=='1').catch(x=>toast(falha(x),true)),nfCfg:()=>formNfCfg(),nfTokenSai:()=>confirmar('Remover a chave?','Você não conseguirá emitir notas até conectar de novo.','Remover',async()=>{await nfApi('nf-conectar',{remover:true});$('dlg').close();S.nfNotas=undefined;render();toast('Chave removida.')}),nfToken:()=>formNfToken(),nfEmitir:()=>formNfEmitir(),nfConsulta:()=>nfConsulta(id).catch(x=>toast(falha(x),true)),nfCancela:()=>formNfCancela(id),nfRecarrega:()=>{S.nfNotas=undefined;render()},plAba:()=>{S.pl.aba=id;S.pl.lim=60;render();if(id==='suporte')carregarChamadosPl();if(id==='metricas'&&!S.pl.met)carregarMetricas();if(id==='site'&&!S.pl.site)carregarSite()},chNovo:()=>formChamado(),plDiag:()=>rodarDiag(),plEmailTeste:()=>enviarEmailTeste(),plMet:()=>carregarMetricas(true),chAbrir:()=>chAbrir(id,a.dataset.adm==='1'),chEnviar:()=>chEnviar(!!a.dataset.resolver),chFechar:()=>$('dlg').close(),ajRecarrega:()=>{S.aj.ok=false;render();carregarAjuda()},plRecarrega:()=>{S.pl.ok=false;render();carregarPlataforma()},
     plSalao:()=>detSalao(id),plNovoSalao:()=>formNovoSalao(),
     plSetPlano:()=>plRpc('plataforma_definir_plano',{p_tenant:id,p_plano:$('pd-plano').value},'Plano alterado.',id),
     plSetStatus:()=>plRpc('plataforma_definir_status',{p_tenant:id,p_status:$('pd-st').value,p_motivo:$('pd-mot').value.trim()},'Situação atualizada.',id),
@@ -5926,6 +6037,7 @@ document.addEventListener('change',e=>{
   else if(t.id==='mesDesp'){S.mesDesp=t.value;S.lim.gasto=100;render()}
   else if(t.id==='a-pag'||t.id==='a-parc'||t.id==='a-pago')atualizaParc();
   else if(t.id==='pk-r'||t.id==='pk-f'){const r=$('pk-r'),f=$('pk-f');if(r&&f){const rc=r.value==='0';$('pk-fw').hidden=rc;$('pk-pw').hidden=rc||f.value!=='Cartão de crédito';$('pk-dica').hidden=!rc}}
+  else if(t.id==='nf-at'){const a=(S.nfAt||[]).find(x=>x.id===t.value);if(a){const c=cli(a.cliente_id);$('nf-nome').value=c?c.nome:'';$('nf-val').value=Number(a.valor)||'';$('nf-ds').value=[a.procedimento,a.procedimento2].filter(Boolean).join(' + ')}}
   else if(t.id==='a-cli'){const w=$('a-falta');if(w)w.textContent=avisoFaltas(t.value)}
   else if(t.id==='d-cat'||t.id==='cp-c'){const n=$(t.id==='d-cat'?'d-cn':'cp-cn');if(n){n.hidden=t.value!=='__nova';if(!n.hidden)n.focus()}}
   else if(t.id==='pv-c'){const n=$('pv-cn');if(n){n.hidden=t.value!=='__nova';if(!n.hidden)n.focus()}}
@@ -5975,6 +6087,10 @@ $('dlg').addEventListener('submit',async e=>{
     else if(k==='servico')await salvarServico(id,dados);
     else if(k==='bloq')await salvarBloq(dados);
     else if(k==='feriados')await salvarFeriados(dados);
+    else if(k==='nfcfg')await salvarNfCfg(dados);
+    else if(k==='nftoken')await salvarNfToken(dados);
+    else if(k==='nfemitir')await salvarNfEmitir(dados);
+    else if(k==='nfcancela')await salvarNfCancela(id,dados);
     else if(k==='espera')await salvarEspera(dados);
     else if(k==='pacote')await salvarPacote(id,dados);
     else if(k==='clubeplano'){try{await salvarClubePlano(id,dados)}catch(x){if(x&&x.mantem)return;throw x}}
