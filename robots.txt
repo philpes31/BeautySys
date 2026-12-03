@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /saas
+Disallow: /f/
+Disallow: /c/
+Disallow: /api/
+
+Sitemap: https://www.agendio.tec.br/sitemap.xml
