@@ -17,6 +17,7 @@ const H = {
   'nf-consultar': (rq, rs) => require('./_nf').consultar(rq, rs),
   'nf-cancelar': (rq, rs) => require('./_nf').cancelar(rq, rs),
   'nf-conectar': (rq, rs) => require('./_nf').conectar(rq, rs),
+  'nf-ativar': (rq, rs) => require('./_nf').ativar(rq, rs),
   'mp-config': require('./_mp-config'),
   'mp-conectar': require('./_mp-conectar'),
   'push-chave': require('./_push-api'),
