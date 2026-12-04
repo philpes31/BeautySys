@@ -82,6 +82,7 @@ async function emitir(req, res) {
   const atend = String(b.atendimento_id || '').slice(0, 64);
   try {
     const p = await comChave(res, q.tenant); if (!p) return;
+    if (p.config.modo === 'plataforma' && p.bloquear && p.incluidas > 0 && p.uso >= p.incluidas && p.config.ambiente === 'producao') return L.json(res, 409, { erro: 'Você chegou ao limite de ' + p.incluidas + ' notas deste mês no seu plano. Fale com o suporte para ampliar.' });
     const c = p.config, disc = desc || c.discriminacao, amb = AMB(c), idem = 'ag-' + crypto.randomBytes(12).toString('hex');
     const servico = { descricao: disc, localPrestacao: c.codigo_municipio };
     if (/^\d{6}$/.test(c.item_lista_servico || '')) servico.codigo = c.item_lista_servico;

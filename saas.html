@@ -905,7 +905,7 @@ function conteudo(){
 }
 const NV=k=>S.ctx?((S.ctx.permissoes&&S.ctx.permissoes[k])||'nenhum'):'escrita';
 const ROTAS={mensagens:'config',equipe:'equipe',salao:'config',horarios:'config',clientes:'clientes',agenda:'agenda',atendimentos:'agenda',vendas:'agenda',promocoes:'agenda',retornos:'clientes',despesas:'financeiro',relatorios:'financeiro',estoque:'estoque',fornecedores:'estoque',backup:'config'};
-const podeVer=v=>v==='plataforma'?ehAdmin():v==='notafiscal'?(!!(S.nf&&S.nf.liberado)&&NV('financeiro')!=='nenhum'):(!temSalao()&&ehAdmin())?false:(S.legado&&(v==='equipe'||v==='salao'||v==='horarios'||v==='ajuda'||v==='vendas'||v==='promocoes'))?false:(v==='vendas'&&!recOk('vendas'))?false:(v==='promocoes'&&!recOk('promocoes'))?false:(!ROTAS[v]||NV(ROTAS[v])!=='nenhum');
+const podeVer=v=>v==='plataforma'?ehAdmin():v==='notafiscal'?(!!(S.nf&&S.nf.ativo)&&NV('financeiro')!=='nenhum'):(!temSalao()&&ehAdmin())?false:(S.legado&&(v==='equipe'||v==='salao'||v==='horarios'||v==='ajuda'||v==='vendas'||v==='promocoes'))?false:(v==='vendas'&&!recOk('vendas'))?false:(v==='promocoes'&&!recOk('promocoes'))?false:(!ROTAS[v]||NV(ROTAS[v])!=='nenhum');
 const temSalao=()=>S.legado||!!(S.ctx&&S.ctx.tenant);
 const ehAdmin=()=>!!(S.ctx&&S.ctx.admin);
 const temAcesso=()=>temSalao()||ehAdmin();
@@ -1950,7 +1950,7 @@ function telaSalao(){
   const t=S.salao,ro=NV('config')!=='escrita'?'disabled':'';
   const f=(id,rot,extra,v)=>`<div><label for="cf-${id}">${rot}</label><input id="cf-${id}" name="${id}" value="${esc(v!==undefined?v:(t[id]||''))}" ${ro} ${extra||''}></div>`;
   const logo=S.logoNovo!==undefined?S.logoNovo:t.logo_url;
-  return blocoApp()+blocoAssinatura()+blocoIndicacao()+blocoSeguranca()+blocoHistorico()+blocoLgpd()+`<form data-form="config" class="panel" style="max-width:640px">
+  return blocoApp()+blocoNotaFiscal()+blocoAssinatura()+blocoIndicacao()+blocoSeguranca()+blocoHistorico()+blocoLgpd()+`<form data-form="config" class="panel" style="max-width:640px">
   <h3 style="margin:0 0 10px;font-size:16px">Marca</h3>
   <div class="logo-linha"><div class="logo-prev" id="cf-prev">${logo?`<img src="${esc(logo)}" alt="Logotipo">`:'<span class="muted">Sem logotipo</span>'}</div>
   <div><input id="cf-logo" type="file" accept="image/png,image/jpeg,image/webp" ${ro}> ${logo&&!ro?'<button type="button" class="btn ghost sm" data-act="tiraLogo">Remover logotipo</button>':''}<p class="muted" style="font-size:12.5px;margin:6px 0 0">A imagem é reduzida automaticamente.</p></div></div>
@@ -2367,6 +2367,10 @@ function formPlano(id){
   <p class="muted" style="margin:2px 0 8px;font-size:13px">Quando o salão paga 6 ou 12 meses de uma vez. Deixe 0 para não dar desconto.</p>
   <label for="pp-pm">Preço por mensagem de WhatsApp (R$)</label><input id="pp-pm" name="preco_mensagem" type="number" step="0.01" min="0" max="5" inputmode="decimal" placeholder="0,10" value="${esc(p.preco_mensagem||0)}"><p class="muted" style="margin:2px 0 8px;font-size:13px">Só vale se o recurso WhatsApp automático estiver marcado. Cada mensagem enviada é somada e cobrada no mês seguinte. O custo da Meta é de cerca de R$ 0,04.</p>
   <div class="g2"><div><label for="pp-u">Usuários *</label><input id="pp-u" name="max_usuarios" type="number" min="1" required value="${esc(p.max_usuarios)}"></div><div><label for="pp-p">Profissionais *</label><input id="pp-p" name="max_profissionais" type="number" min="0" required value="${esc(p.max_profissionais)}"></div></div>
+  <h3 style="margin:14px 0 4px;font-size:15px">Nota fiscal</h3>
+  <div class="g2"><div><label for="pp-ni">Notas incluídas por mês</label><input id="pp-ni" name="notas_incluidas" type="number" min="0" max="100000" value="${esc(p.notas_incluidas||0)}"></div><div><label for="pp-pn">Preço de cada nota extra (R$)</label><input id="pp-pn" name="preco_nota" type="number" step="0.01" min="0" max="50" inputmode="decimal" value="${esc(p.preco_nota||0)}"></div></div>
+  <label class="chk"><input type="checkbox" name="bloquear_nota" ${p.bloquear_nota?'checked':''}> Bloquear a emissão ao passar das notas incluídas</label>
+  <p class="muted" style="margin:2px 0 8px;font-size:13px">Vale só para salões que emitem pela conta do Agendio e só se o recurso "Nota fiscal" estiver marcado abaixo. Com 0 notas incluídas não há limite. Notas de teste não contam.</p>
   <h3 style="margin:14px 0 4px;font-size:15px">Recursos liberados</h3>
   ${Object.keys(RECURSOS).map(k=>`<label class="chk"><input type="checkbox" name="rec_${k}" ${(OPTIN.includes(k)?p.recursos&&p.recursos[k]===true:!(p.recursos&&p.recursos[k]===false))?'checked':''}> ${RECURSOS[k]}</label>`).join('')}
   <label class="chk"><input type="checkbox" name="ativo" ${p.ativo?'checked':''}> Plano ativo (pode ser contratado)</label>
@@ -2438,6 +2442,7 @@ async function salvarPlano(id,d){
   const rec={};Object.keys(RECURSOS).forEach(k=>{rec[k]=d['rec_'+k]==='on'});
   const p={id:id||null,nome:String(d.nome||'').trim(),preco_mensal:Number(d.preco_mensal),max_usuarios:Number(d.max_usuarios),max_profissionais:Number(d.max_profissionais),trial_dias:Number(d.trial_dias||0),preco_mensagem:Number(d.preco_mensagem||0),desc_semestral:Number(d.desc_semestral||0),desc_anual:Number(d.desc_anual||0),ativo:d.ativo==='on',recursos:rec};
   const r=await sb.rpc('plataforma_salvar_plano',{p});if(r.error)throw r.error;
+  const pid=r.data||id;if(pid){const r2=await sb.rpc('plataforma_plano_notas',{p_id:pid,p_incluidas:Math.round(Number(d.notas_incluidas||0)),p_preco:Number(d.preco_nota||0),p_bloquear:d.bloquear_nota==='on'});if(r2.error)throw r2.error}
   await carregarPlataforma();toast('Plano salvo.');
 }
 async function detSalao(id){
@@ -4501,9 +4506,29 @@ function plNotaFiscal(){
   if(v===undefined)return `<div class="panel" style="margin-bottom:14px"><b>Nota fiscal</b><p class="muted" style="margin:4px 0 0">Ainda não disponível. Aplique a migração 86 no Supabase e recarregue.</p></div>`;
   const lib=new Set(S.pl.nfl||[]);
   const lista=v?`<details style="margin-top:10px"><summary>Salões que usam a conta do Agendio para emitir (${lib.size})</summary><p class="muted" style="margin:6px 0">Por padrão cada salão usa a própria chave da Notaas. Marque aqui os salões que podem emitir pela conta do Agendio.</p><div class="list" style="max-height:240px;overflow:auto">${S.pl.saloes.map(x=>`<label class="chk" style="padding:6px 0"><input type="checkbox" data-act="plNfSalao" data-id="${esc(x.id)}" data-on="${lib.has(x.id)?'1':'0'}" ${lib.has(x.id)?'checked':''}> ${esc(x.nome)}</label>`).join('')||'<p class="muted">Nenhum salão.</p>'}</div></details>`:'';
+  const U=S.pl.nfu,uso=v?`<details style="margin-top:10px"${U?' open':''}><summary data-act="plNfUso" style="cursor:pointer">Notas do mês por salão (conta do Agendio)</summary>${U===undefined?'<p class="muted" style="margin:6px 0">Toque para carregar.</p>':U.length?`<div class="list">${U.map(x=>`<div class="item"><div class="grow"><div class="t">${esc(x.nome)}</div><div class="muted">${esc(x.plano)} · ${x.uso} notas de ${x.incluidas||'sem limite'} · ${x.extras} extras · <b>${esc(brl(x.valor))}</b> a cobrar</div></div></div>`).join('')}</div><p class="muted" style="font-size:13px">Só conta nota de produção. Cobre o valor pelo canal que preferir; ainda não entra sozinho na mensalidade.</p>`:'<p class="muted" style="margin:6px 0">Nenhum salão emitiu nota neste mês.</p>'}</details>`:'';
   return `<div class="panel" style="margin-bottom:14px"><b>Nota fiscal (chave geral)</b>
   <p class="muted" style="margin:4px 0 8px;max-width:640px">${v?'Ligado: os salões cujo plano inclui "Nota fiscal de serviço" veem a aba Nota fiscal e podem emitir.':'Desligado: nenhum salão vê a aba Nota fiscal, mesmo que o plano inclua. Marque o recurso nos planos antes de ligar.'}</p>
-  <div class="row-actions"><button class="btn${v?' ghost':''}" data-act="plNfGeral">${v?'Desligar a nota fiscal':'Ligar a nota fiscal'}</button></div>${lista}</div>`;
+  <div class="row-actions"><button class="btn${v?' ghost':''}" data-act="plNfGeral">${v?'Desligar a nota fiscal':'Ligar a nota fiscal'}</button></div>${lista}${uso}</div>`;
+}
+
+function blocoNotaFiscal(){
+  const n=S.nf;if(!n||!n.liberado)return '';
+  const pode=!!n.pode_editar;
+  return `<div class="panel" style="margin-bottom:14px;max-width:640px"><b>Nota fiscal de serviço</b>
+  <p class="muted" style="margin:4px 0 8px">${n.ativo?'Ligada: a aba Nota fiscal aparece no menu e você pode emitir notas dos atendimentos.':'Desligada: a aba Nota fiscal fica escondida. Ligue se o seu salão vai emitir nota.'}</p>
+  ${pode?`<div class="row-actions"><button class="btn${n.ativo?' ghost':''}" data-act="nfAtivo">${n.ativo?'Desligar a nota fiscal':'Ligar a nota fiscal'}</button></div>`:'<p class="muted">Só quem administra o financeiro pode ligar ou desligar.</p>'}</div>`;
+}
+async function nfAtivo(){
+  const ativo=!(S.nf&&S.nf.ativo);
+  const r=await sb.rpc('nf_definir_ativo',{p_ativo:ativo});if(r.error)throw erroUi(falha(r.error));
+  const s=await sb.rpc('nf_status');if(!s.error)S.nf=s.data;S.nfNotas=undefined;
+  if(!ativo&&S.view==='notafiscal')S.view='salao';
+  toast(ativo?'Nota fiscal ligada. A aba apareceu no menu.':'Nota fiscal desligada.');render();
+}
+async function nfUsoCarrega(){
+  try{const r=await sb.rpc('plataforma_nf_uso');S.pl.nfu=r.error?[]:(r.data||[])}catch(_){S.pl.nfu=[]}
+  render();
 }
 async function salvarNfGeral(){
   const ativo=!S.pl.nfg;
@@ -4538,8 +4563,9 @@ function telaNf(){
   const dados=c&&c.cnpj?`<p class="muted" style="margin:4px 0 0">CNPJ ${esc(fmtCnpj?fmtCnpj(c.cnpj):c.cnpj)} · município ${esc(c.codigo_municipio||'—')} · ISS ${esc(String(c.aliquota||0).replace('.',','))}% · ${c.modo==='plataforma'?(n.tem_token?'emite pela conta do Agendio':'<b>falta ativar a emissão</b>'):n.tem_token?'chave da Notaas conectada':'<b>falta conectar a chave da Notaas</b>'}</p>`:'<p class="muted" style="margin:4px 0 0">Preencha os dados fiscais do salão para começar.</p>';
   const L=S.nfNotas||[];
   const lista=L.length?`<div class="list">${L.map(x=>`<div class="item"><div class="grow"><div class="t">${esc(x.tomador_nome)} · ${esc(brl(x.valor))}</div><div class="muted">${esc(fd(String(x.criado_em).slice(0,10)))}${x.numero?' · nº '+esc(x.numero):''} · <span class="tag${x.status==='erro'?' late':''}">${esc(NF_ST[x.status]||x.status)}</span>${x.ambiente!=='producao'?' <span class="tag">teste</span>':''}${x.erro?'<br>'+esc(x.erro):''}</div></div><div class="item-acts">${x.status==='processando'?`<button class="btn ghost sm" data-act="nfConsulta" data-id="${esc(x.id)}">Atualizar</button>`:''}${x.status==='autorizada'&&/^https:\/\//.test(x.link_pdf||'')?`<a class="btn ghost sm" href="${esc(x.link_pdf)}" target="_blank" rel="noopener">Ver nota</a>`:''}${x.status==='autorizada'&&pode?`<button class="btn ghost sm" data-act="nfCancela" data-id="${esc(x.id)}">Cancelar</button>`:''}</div></div>`).join('')}</div>`:'<p class="muted">Nenhuma nota emitida ainda.</p>';
+  const usoTxt=c&&c.modo==='plataforma'&&n.incluidas>0?`<p class="muted" style="margin:8px 0 0">Notas do mês: <b>${n.uso}</b> de <b>${n.incluidas}</b> incluídas${n.uso>n.incluidas?` · ${n.uso-n.incluidas} extras (${esc(brl(n.extras_valor))})`:''}${n.preco_nota>0?` · nota extra ${esc(brl(n.preco_nota))}`:''}${n.bloquear?' · a emissão para ao passar do limite':''}. Notas de teste não contam.</p>`:'';
   return `${teste&&c&&c.cnpj?'<div class="panel" role="status" style="margin-bottom:12px"><b>Modo de testes.</b> As notas emitidas agora não têm valor fiscal. Quando tudo estiver certo, mude o ambiente para produção em "Dados fiscais".</div>':''}
-  <div class="panel" style="margin-bottom:14px"><b>Dados fiscais</b>${dados}${pode?`<div class="row-actions" style="margin-top:10px"><button class="btn ghost" data-act="nfCfg">Dados fiscais</button>${c&&c.cnpj&&c.modo==='plataforma'?`<button class="btn ${n.tem_token?'ghost':''}" data-act="nfAtivar">${n.tem_token?'Verificar certificado':'Ativar emissão'}</button>`:c&&c.modo!=='plataforma'?'<button class="btn ghost" data-act="nfToken">Chave da Notaas</button>':''}</div>`:'<p class="muted">Só quem administra o financeiro pode alterar.</p>'}</div>
+  <div class="panel" style="margin-bottom:14px"><b>Dados fiscais</b>${dados}${usoTxt}${pode?`<div class="row-actions" style="margin-top:10px"><button class="btn ghost" data-act="nfCfg">Dados fiscais</button>${c&&c.cnpj&&c.modo==='plataforma'?`<button class="btn ${n.tem_token?'ghost':''}" data-act="nfAtivar">${n.tem_token?'Verificar certificado':'Ativar emissão'}</button>`:c&&c.modo!=='plataforma'?'<button class="btn ghost" data-act="nfToken">Chave da Notaas</button>':''}</div>`:'<p class="muted">Só quem administra o financeiro pode alterar.</p>'}</div>
   <div class="bar"><h3 style="margin:0">Notas emitidas</h3>${pode?`<button class="btn" data-act="nfEmitir" ${pronto?'':'disabled'}>Emitir nota</button>`:''}<button class="btn ghost" data-act="nfRecarrega">Atualizar lista</button></div>
   ${S.nfErro?'<p class="erro" style="display:block">Não foi possível carregar as notas.</p>':''}${lista}
   <p class="muted" style="font-size:13px;margin-top:12px">As notas são emitidas pela Notaas e enviadas à prefeitura. O salão precisa de um certificado digital A1 (arquivo .pfx) cadastrado na Notaas. O Agendio não guarda o certificado. Para o nome de quem recebe aparecer na nota, informe o CPF ou CNPJ; sem ele a nota sai para consumidor.</p>`;
@@ -5982,7 +6008,7 @@ document.addEventListener('click',e=>{
     pedePlano:()=>{const p=(S.assin&&S.assin.planos||[]).find(x=>x.id===id);if(!p)return;confirmar('Pedir o plano '+p.nome+'?','Avisamos a equipe do Agendio, que conclui a troca e envia a cobrança.','Pedir plano',async()=>{const r=await sb.rpc('solicitar_plano',{p_plano:id,p_msg:''});if(r.error)throw r.error;toast('Pedido enviado.')})},
     insVar:()=>{const t=$('mg-'+id);if(!t)return;const v='{'+a.dataset.v+'}',i=t.selectionStart??t.value.length,f=t.selectionEnd??i;t.value=t.value.slice(0,i)+v+t.value.slice(f);t.focus();t.selectionStart=t.selectionEnd=i+v.length;t.dispatchEvent(new Event('input',{bubbles:true}))},
     padraoMsg:()=>{const t=$('mg-'+id);if(!t)return;t.value=MSG_DEF[id].d;t.dispatchEvent(new Event('input',{bubbles:true}))},
-    plWaGeral:()=>salvarWaGeral(),plNfGeral:()=>salvarNfGeral().catch(x=>toast(falha(x),true)),plNfSalao:()=>plNfSalao(id,a.dataset.on!=='1').catch(x=>toast(falha(x),true)),nfCfg:()=>formNfCfg(),nfAtivar:()=>nfAtivar().catch(x=>toast(falha(x),true)),nfTokenSai:()=>confirmar('Remover a chave?','Você não conseguirá emitir notas até conectar de novo.','Remover',async()=>{await nfApi('nf-conectar',{remover:true});$('dlg').close();S.nfNotas=undefined;render();toast('Chave removida.')}),nfToken:()=>formNfToken(),nfEmitir:()=>formNfEmitir(),nfConsulta:()=>nfConsulta(id).catch(x=>toast(falha(x),true)),nfCancela:()=>formNfCancela(id),nfRecarrega:()=>{S.nfNotas=undefined;render()},plAba:()=>{S.pl.aba=id;S.pl.lim=60;render();if(id==='suporte')carregarChamadosPl();if(id==='metricas'&&!S.pl.met)carregarMetricas();if(id==='site'&&!S.pl.site)carregarSite()},chNovo:()=>formChamado(),plDiag:()=>rodarDiag(),plEmailTeste:()=>enviarEmailTeste(),plMet:()=>carregarMetricas(true),chAbrir:()=>chAbrir(id,a.dataset.adm==='1'),chEnviar:()=>chEnviar(!!a.dataset.resolver),chFechar:()=>$('dlg').close(),ajRecarrega:()=>{S.aj.ok=false;render();carregarAjuda()},plRecarrega:()=>{S.pl.ok=false;render();carregarPlataforma()},
+    plWaGeral:()=>salvarWaGeral(),plNfUso:()=>nfUsoCarrega(),nfAtivo:()=>nfAtivo().catch(x=>toast(x.message||falha(x),true)),plNfGeral:()=>salvarNfGeral().catch(x=>toast(falha(x),true)),plNfSalao:()=>plNfSalao(id,a.dataset.on!=='1').catch(x=>toast(falha(x),true)),nfCfg:()=>formNfCfg(),nfAtivar:()=>nfAtivar().catch(x=>toast(falha(x),true)),nfTokenSai:()=>confirmar('Remover a chave?','Você não conseguirá emitir notas até conectar de novo.','Remover',async()=>{await nfApi('nf-conectar',{remover:true});$('dlg').close();S.nfNotas=undefined;render();toast('Chave removida.')}),nfToken:()=>formNfToken(),nfEmitir:()=>formNfEmitir(),nfConsulta:()=>nfConsulta(id).catch(x=>toast(falha(x),true)),nfCancela:()=>formNfCancela(id),nfRecarrega:()=>{S.nfNotas=undefined;render()},plAba:()=>{S.pl.aba=id;S.pl.lim=60;render();if(id==='suporte')carregarChamadosPl();if(id==='metricas'&&!S.pl.met)carregarMetricas();if(id==='site'&&!S.pl.site)carregarSite()},chNovo:()=>formChamado(),plDiag:()=>rodarDiag(),plEmailTeste:()=>enviarEmailTeste(),plMet:()=>carregarMetricas(true),chAbrir:()=>chAbrir(id,a.dataset.adm==='1'),chEnviar:()=>chEnviar(!!a.dataset.resolver),chFechar:()=>$('dlg').close(),ajRecarrega:()=>{S.aj.ok=false;render();carregarAjuda()},plRecarrega:()=>{S.pl.ok=false;render();carregarPlataforma()},
     plSalao:()=>detSalao(id),plNovoSalao:()=>formNovoSalao(),
     plSetPlano:()=>plRpc('plataforma_definir_plano',{p_tenant:id,p_plano:$('pd-plano').value},'Plano alterado.',id),
     plSetStatus:()=>plRpc('plataforma_definir_status',{p_tenant:id,p_status:$('pd-st').value,p_motivo:$('pd-mot').value.trim()},'Situação atualizada.',id),
