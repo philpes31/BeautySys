@@ -17,6 +17,8 @@ module.exports = async (req, res) => {
     try { bloqueados = await L.rpcServico('cron_bloquear_vencidos', {}); } catch (e) { console.error('cron bloquear:', e.message); }
     let msgsCobradas = null;
     try { msgsCobradas = await L.rpcServico('cron_cobrar_mensagens', {}); } catch (e) { console.error('cron cobrar mensagens:', e.message); }
+    let notasCobradas = null;
+    try { notasCobradas = await L.rpcServico('cron_cobrar_notas', {}); } catch (e) { console.error('cron cobrar notas:', e.message); }
     let sinais = null, lembretes = null, whatsapp = null, espera = null;
     try { sinais = await L.rpcServico('sinal_expirar', {}); } catch (e) { console.error('cron sinal:', e.message); }
     try { lembretes = await L.rpcServico('cron_enfileirar_whatsapp', {}); } catch (e) { console.error('cron lembretes:', e.message); }

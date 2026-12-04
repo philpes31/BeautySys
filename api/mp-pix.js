@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
   const site = L.siteUrl(req);
   const corpo = {
     transaction_amount: valor,
-    description: g.tipo === 'mensagens' ? 'Agendio - ' + String(g.descricao || 'mensagens de WhatsApp').slice(0, 100) : 'Agendio - mensalidade',
+    description: g.tipo !== 'plano' ? 'Agendio - ' + String(g.descricao || 'mensagens de WhatsApp').slice(0, 100) : 'Agendio - mensalidade',
     payment_method_id: 'pix',
     payer: { email },
     external_reference: id,

@@ -61,7 +61,7 @@ function montar(item, site) {
       corpo = '<p>Olá! O acesso do salão <b>' + nome + '</b> foi suspenso porque a mensalidade não foi paga. Seus dados continuam guardados.</p><p>Responda este e-mail ou fale com o suporte para regularizar. Assim que o pagamento for confirmado, o acesso volta.</p>';
       botao = null; break;
     case 'recibo': {
-      const desc = d.tipo === 'mensagens' ? (d.descricao || 'Mensagens de WhatsApp') : 'Mensalidade do Agendio · vencimento ' + dataBr(d.vencimento);
+      const desc = d.tipo !== 'plano' ? (d.descricao || 'Mensagens de WhatsApp') : 'Mensalidade do Agendio · vencimento ' + dataBr(d.vencimento);
       assunto = 'Recibo do pagamento de ' + brl(d.valor) + ' no Agendio'; titulo = 'Pagamento recebido. Obrigado!';
       corpo = '<p>Recebemos o pagamento do salão <b>' + nome + '</b>.</p><table style="width:100%;border-collapse:collapse"><tr><td style="padding:6px 0;border-bottom:1px solid #eee">' + esc(desc) + '</td><td style="padding:6px 0;border-bottom:1px solid #eee;text-align:right">' + esc(brl(d.valor)) + '</td></tr>'
         + (d.cupom && d.valor_original ? '<tr><td style="padding:6px 0;color:#7a6670">Cupom ' + esc(d.cupom) + ' (de ' + esc(brl(d.valor_original)) + ')</td><td></td></tr>' : '')
