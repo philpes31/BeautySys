@@ -3425,7 +3425,7 @@ function formAtend(id,clienteId,data){
     <div class="chips" id="atx-forma" role="group" aria-label="Forma de pagamento" style="margin-top:10px"></div>
     <p class="muted" style="margin:6px 0 0">Pode escolher mais de uma, se a cliente pagar parte em cada forma.</p>
     <div id="atx-pv" style="margin-top:8px" hidden></div>
-    <div id="atx-dias" style="margin-top:8px" hidden></div></div>
+    <div id="atx-rec" style="margin-top:8px" hidden></div></div>
   <div id="a-parc-wrap" ${credito?'':'hidden'}><label for="a-parc">Parcelas</label><select id="a-parc" name="parcelas">${Array.from({length:12},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===parcSel?'selected':''}>${n}x</option>`).join('')}</select><div id="a-parc-info" class="muted num"></div></div>
   <div id="a-taxa-wrap" ${cartao?'':'hidden'}><label for="a-taxa">Taxa da máquina (R$)</label><input id="a-taxa" name="taxaMaquina" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(a.taxaMaquina||'')}"></div>
   <details class="atx-mais" ${id&&(a.gorjeta||a.gastoProdutos||a.retorno||a.obs||a.sala)?'open':''}><summary>Mais opções</summary>
@@ -3531,7 +3531,7 @@ function atUi(){
     pv.hidden=false;pSomaPag();
   }
   function pRec(sel){
-    const box=g('atx-dias');if(!box)return;
+    const box=g('atx-rec');if(!box)return;
     const cs=sel.filter(ehCartao);
     if(!cs.length){box.hidden=true;box.innerHTML='';box.dataset.k='';return}
     const k=cs.join('|');
