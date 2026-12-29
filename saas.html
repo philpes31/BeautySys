@@ -660,16 +660,25 @@ const cli=id=>S.clientes.find(c=>c.id===id);
 const atends=id=>S.atend.filter(a=>a.clienteId===id).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
 const soma=l=>l.reduce((s,x)=>s+(Number(x.valor)||0),0);
 const addMes=(m,k)=>{const [y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
-/* Plano de recebimento: no cartão de crédito parcelado o valor é dividido (em centavos) e cada parcela cai num mês; a 1ª no mês do atendimento. */
+/* Plano de recebimento: o cartão (débito ou crédito) entra no faturamento inteiro, na data em que a maquininha libera
+   (data do atendimento + dias informados), sem dividir pelas parcelas. Pix, dinheiro e outros entram no dia do atendimento. */
+const ehCartao=f=>f==='Cartão de débito'||f==='Cartão de crédito';
+const diasRec=n=>Math.min(365,Math.max(0,Math.round(Number(n))||0));
+function partesPag(a){
+  if(a.pagamentos&&a.pagamentos.length>1)return a.pagamentos.map(x=>({forma:x.forma,valor:Number(x.valor)||0,dias:ehCartao(x.forma)?diasRec(x.dias):0}));
+  return [{forma:a.pagamento,valor:Number(a.valor)||0,dias:ehCartao(a.pagamento)?diasRec(a.diasReceber):0}];
+}
 function plano(a){
-  const total=Number(a.valor)||0,m0=String(a.data).slice(0,7),n=PARC(a.parcelas);
-  if(a.pagamento!=='Cartão de crédito'||n<=1)return [{mes:m0,valor:total,n:1,de:1}];
-  const cents=Math.round(total*100),base=Math.floor(cents/n),resto=cents-base*n;
-  return Array.from({length:n},(_,i)=>({mes:addMes(m0,i),valor:(base+(i<resto?1:0))/100,n:i+1,de:n}));
+  const d0=String(a.data||''),acc=new Map();
+  partesPag(a).forEach(p=>{
+    const dt=p.dias>0&&d0?addDia(d0,p.dias):d0,mes=dt.slice(0,7),x=acc.get(mes)||{mes,valor:0,n:1,de:1,cartao:0,dt:''};
+    x.valor+=p.valor;if(p.dias>0){x.cartao+=p.valor;x.dt=dt}
+    acc.set(mes,x)});
+  return [...acc.values()].map(x=>({...x,valor:Math.round(x.valor*100)/100}));
 }
 const noMes=(a,m)=>plano(a).filter(p=>p.mes===m).reduce((s,p)=>s+p.valor,0);
 const mesesDe=()=>[...new Set(S.atend.flatMap(a=>plano(a).map(p=>p.mes)))].filter(Boolean).sort().reverse();
-const parcMes=(a,m)=>{const p=m?plano(a).filter(x=>x.mes===m&&x.de>1):[];return p.length?`<div class="muted num">Parcela ${p[0].n} de ${p[0].de} neste mês: ${brl(p.reduce((s,x)=>s+x.valor,0))}</div>`:''};
+const parcMes=(a,m)=>{const p=m?plano(a).filter(x=>x.mes===m&&x.cartao>0):[];return p.length?`<div class="muted num">Cartão: ${brl(p[0].cartao)} liberado em ${fd(p[0].dt)}</div>`:''};
 
 const pagTxt=a=>{
   if(a.pagamentos&&a.pagamentos.length>1)return a.pagamentos.map(x=>x.forma+' '+brl(x.valor)).join(' + ');
@@ -684,7 +693,7 @@ const STATUS_OK=['agendado','confirmado','cancelado','faltou'],STATUS_ROT={agend
 const inativo=a=>a.status==='cancelado'||a.status==='faltou';
 const procTxt=a=>(a.procedimento||'')+(a.procedimento2?' + '+a.procedimento2:'');
 const rowA=r=>({itens:Array.isArray(r.itens)?r.itens.filter(x=>x&&x.nome).map(x=>({nome:String(x.nome),valor:Number(x.valor)||0})):[],taxaAg:Number(r.taxa_valor)||0,taxaPaga:!!r.taxa_paga,gorjeta:Number(r.gorjeta)||0,sala:r.sala||'',fila:r.fila||'',filaEm:r.fila_em||'',token:r.token_cliente||'',cancCli:!!r.cancelado_pela_cliente,remarcadoEm:r.remarcado_em||'',id:r.id,clienteId:r.cliente_id,data:r.data,procedimento:r.procedimento||'',procedimento2:r.procedimento2||'',procTxt:(r.procedimento||'')+(r.procedimento2?' + '+r.procedimento2:''),profissional:r.profissional||'',
-  hora:String(r.hora||'').slice(0,5),valor:Number(r.valor)||0,pagamento:r.pagamento||'',pagamentos:Array.isArray(r.pagamentos)&&r.pagamentos.length>1?r.pagamentos.map(x=>({forma:String(x.forma||''),valor:Number(x.valor)||0})):null,parcelas:PARC(r.parcelas),gastoProdutos:Number(r.gasto_produtos)||0,taxaMaquina:Number(r.taxa_maquina)||0,retorno:r.retorno||'',obs:r.obs||'',duracao:Math.min(720,Math.max(5,Number(r.duracao)||60)),status:STATUS_OK.includes(r.status)?r.status:'agendado',valor2:Math.max(0,Number(r.valor2)||0),pago:r.pago!==false,pagoEm:r.pago_em||''});
+  hora:String(r.hora||'').slice(0,5),valor:Number(r.valor)||0,pagamento:r.pagamento||'',pagamentos:Array.isArray(r.pagamentos)&&r.pagamentos.length>1?r.pagamentos.map(x=>({forma:String(x.forma||''),valor:Number(x.valor)||0,dias:diasRec(x.dias)})):null,diasReceber:diasRec(r.dias_receber),parcelas:PARC(r.parcelas),gastoProdutos:Number(r.gasto_produtos)||0,taxaMaquina:Number(r.taxa_maquina)||0,retorno:r.retorno||'',obs:r.obs||'',duracao:Math.min(720,Math.max(5,Number(r.duracao)||60)),status:STATUS_OK.includes(r.status)?r.status:'agendado',valor2:Math.max(0,Number(r.valor2)||0),pago:r.pago!==false,pagoEm:r.pago_em||''});
 const CATS=['Anúncio Instagram','Água','Internet','Produtos de limpeza','Luz','Manutenção','Aluguel','Condomínio','Outros'];
 const rowD=r=>({id:r.id,data:r.data,categoria:r.categoria||'Outros',descricao:r.descricao||'',valor:Number(r.valor)||0});
 const gastosDoMes=m=>m?S.gastos.filter(g=>String(g.data).startsWith(m)):S.gastos;
@@ -3412,10 +3421,11 @@ function formAtend(id,clienteId,data){
   <select id="a-pago" name="pago" class="atx-oculto" tabindex="-1" aria-hidden="true"><option value="1" ${pagoSel?'selected':''}>Sim, já foi pago</option><option value="0" ${pagoSel?'':'selected'}>Ainda não pago</option></select>
   <div class="atx-seg" id="atx-pago" role="group" aria-label="Pagamento"><button type="button" data-v="1" aria-pressed="${pagoSel}">Já foi pago</button><button type="button" data-v="0" aria-pressed="${!pagoSel}">Pagar depois</button></div>
   <div id="a-pag-wrap" ${pagoSel?'':'hidden'}>
-    <select id="a-pag" name="pagamento" class="atx-oculto" tabindex="-1" aria-hidden="true" data-sel="${esc(JSON.stringify(a.pagamentos&&a.pagamentos.length>1?a.pagamentos.map(x=>x.forma):(a.pagamento?[a.pagamento]:[])))}" data-pv="${esc(JSON.stringify(a.pagamentos&&a.pagamentos.length>1?Object.fromEntries(a.pagamentos.map(x=>[x.forma,x.valor])):{}))}"><option value="">—</option>${pags.map(p=>`<option ${p===a.pagamento?'selected':''}>${p}</option>`).join('')}</select>
+    <select id="a-pag" name="pagamento" class="atx-oculto" tabindex="-1" aria-hidden="true" data-sel="${esc(JSON.stringify(a.pagamentos&&a.pagamentos.length>1?a.pagamentos.map(x=>x.forma):(a.pagamento?[a.pagamento]:[])))}" data-pv="${esc(JSON.stringify(a.pagamentos&&a.pagamentos.length>1?Object.fromEntries(a.pagamentos.map(x=>[x.forma,x.valor])):{}))}" data-dv="${esc(JSON.stringify(id?Object.fromEntries(partesPag(a).filter(x=>ehCartao(x.forma)).map(x=>[x.forma,x.dias])):{}))}"><option value="">—</option>${pags.map(p=>`<option ${p===a.pagamento?'selected':''}>${p}</option>`).join('')}</select>
     <div class="chips" id="atx-forma" role="group" aria-label="Forma de pagamento" style="margin-top:10px"></div>
     <p class="muted" style="margin:6px 0 0">Pode escolher mais de uma, se a cliente pagar parte em cada forma.</p>
-    <div id="atx-pv" style="margin-top:8px" hidden></div></div>
+    <div id="atx-pv" style="margin-top:8px" hidden></div>
+    <div id="atx-dias" style="margin-top:8px" hidden></div></div>
   <div id="a-parc-wrap" ${credito?'':'hidden'}><label for="a-parc">Parcelas</label><select id="a-parc" name="parcelas">${Array.from({length:12},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===parcSel?'selected':''}>${n}x</option>`).join('')}</select><div id="a-parc-info" class="muted num"></div></div>
   <div id="a-taxa-wrap" ${cartao?'':'hidden'}><label for="a-taxa">Taxa da máquina (R$)</label><input id="a-taxa" name="taxaMaquina" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(a.taxaMaquina||'')}"></div>
   <details class="atx-mais" ${id&&(a.gorjeta||a.gastoProdutos||a.retorno||a.obs||a.sala)?'open':''}><summary>Mais opções</summary>
@@ -3508,6 +3518,7 @@ function atUi(){
     [...g('atx-pago').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===pg.value)));
     const sel=selPag();
     g('atx-forma').innerHTML=[...fp.options].filter(o=>o.value).map(o=>`<button type="button" class="atx-chip" data-forma="${esc(o.value)}" aria-pressed="${sel.includes(o.value)}">${esc(o.value)}</button>`).join('');
+    pRec(sel);
     const pv=g('atx-pv');if(!pv)return;
     if(sel.length<2){pv.hidden=true;pv.innerHTML='';pv.dataset.k='';return}
     const k=sel.join('|');
@@ -3518,6 +3529,19 @@ function atUi(){
       pv.innerHTML='<label>Quanto foi pago em cada forma (R$)</label>'+sel.map(x=>`<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span style="flex:1">${esc(x)}</span><input class="atx-pvi" data-f="${esc(x)}" type="number" step="0.01" min="0" inputmode="decimal" style="max-width:150px" value="${mapa[x]!==undefined&&mapa[x]!==''?esc(mapa[x]):''}" aria-label="Valor pago em ${esc(x)} (R$)"></div>`).join('')+'<div id="atx-pvs" class="muted num"></div>';
     }
     pv.hidden=false;pSomaPag();
+  }
+  function pRec(sel){
+    const box=g('atx-dias');if(!box)return;
+    const cs=sel.filter(ehCartao);
+    if(!cs.length){box.hidden=true;box.innerHTML='';box.dataset.k='';return}
+    const k=cs.join('|');
+    if(box.dataset.k!==k){
+      let mapa={};try{mapa=JSON.parse(fp.dataset.dv||'{}')||{}}catch(e){}
+      box.querySelectorAll('.atx-dias-i').forEach(i=>{mapa[i.dataset.f]=i.value});fp.dataset.dv=JSON.stringify(mapa);
+      box.dataset.k=k;
+      box.innerHTML=cs.map(x=>{const v=mapa[x]!==undefined&&mapa[x]!==''?mapa[x]:(x==='Cartão de débito'?1:30);return `<label for="dias-${x==='Cartão de débito'?'d':'c'}">Em quantos dias o ${esc(x.toLowerCase())} cai na conta?</label><input id="dias-${x==='Cartão de débito'?'d':'c'}" class="atx-dias-i" data-f="${esc(x)}" type="number" min="0" max="365" step="1" inputmode="numeric" style="max-width:150px" value="${esc(v)}">`}).join('')+'<p class="muted" style="margin:6px 0 0">É o prazo da sua maquininha. No faturamento, o valor entra inteiro nessa data, mesmo se for parcelado.</p>';
+    }
+    box.hidden=false;
   }
   function pSomaPag(){
     const e=g('atx-pvs');if(!e)return;
@@ -3571,15 +3595,16 @@ async function salvarAtend(id,d){
   let cupDesc=0,cupCod='';const cupom=id?'':String(d.cupom||'').trim();
   if(cupom){const c=await vdChama('promo_aplicar',{p_codigo:cupom,p_base:v1+v2,p_apenas_ver:true});cupDesc=Math.min(v1+v2,Number(c.desconto)||0);cupCod=c.codigo||cupom}
   const tot=Math.max(0,v1+v2-cupDesc);
+  const diasForm=f=>{const i=[...document.querySelectorAll('.atx-dias-i')].find(x=>x.dataset.f===f);if(!i||String(i.value).trim()==='')throw erroUi('Informe em quantos dias o cartão cai na conta.');const n=Number(i.value);if(!(n>=0&&n<=365)||Math.round(n)!==n)throw erroUi('Os dias para receber precisam ser um número inteiro de 0 a 365.');return n};
   let partesPag=null;
   if(dividido){
-    partesPag=selP.map(f2=>{const i=[...document.querySelectorAll('.atx-pvi')].find(x=>x.dataset.f===f2);return {forma:f2,valor:i?din(i.value):0}});
+    partesPag=selP.map(f2=>{const i=[...document.querySelectorAll('.atx-pvi')].find(x=>x.dataset.f===f2);const r2={forma:f2,valor:i?din(i.value):0};if(ehCartao(f2))r2.dias=diasForm(f2);return r2});
     if(partesPag.some(x=>!(x.valor>0)))throw erroUi('Informe quanto foi pago em cada forma de pagamento, ou deixe só uma forma.');
     const som=Math.round(partesPag.reduce((t,x)=>t+x.valor,0)*100)/100;
     if(Math.abs(som-tot)>0.009)throw erroUi('A soma das formas de pagamento ('+brl(som)+') precisa ser igual ao total ('+brl(tot)+').');
   }
   const o={cliente_id:d.clienteId,data:d.data,procedimento:d.procedimento.trim(),profissional:(d.profissional||profPadrao()||PROF).trim(),
-    valor:tot,pagamento:pagForma,parcelas:cred?PARC(d.parcelas):1,gasto_produtos:din(d.gastoProdutos),taxa_maquina:cartao?din(d.taxaMaquina):0,retorno:d.retorno||null,obs:((d.obs||'').trim()+(cupDesc>0?((d.obs||'').trim()?' ':'')+'(cupom '+cupCod+': −'+brl(cupDesc)+')':'')).trim()};
+    valor:tot,pagamento:pagForma,parcelas:cred?PARC(d.parcelas):1,gasto_produtos:din(d.gastoProdutos),taxa_maquina:cartao?din(d.taxaMaquina):0,dias_receber:(!dividido&&ehCartao(pagForma))?diasForm(pagForma):0,retorno:d.retorno||null,obs:((d.obs||'').trim()+(cupDesc>0?((d.obs||'').trim()?' ':'')+'(cupom '+cupCod+': −'+brl(cupDesc)+')':'')).trim()};
   if(!S.semEst)o.hora=d.hora||null;
   if(!S.semProc2)o.procedimento2=[String(d.procedimento2||'').trim(),...xs.map(x=>x.nome)].filter(Boolean).join(' + ').slice(0,400);
   const antes=id&&S.atendTodos.find(x=>x.id===id);
@@ -3598,6 +3623,7 @@ async function salvarAtend(id,d){
   if(!id)o.id=aid;
   const grava=x=>id?sb.from('atendimentos').update(x).eq('id',id):sb.from('atendimentos').insert(x);
   let r=await grava(o);
+  if(r.error&&/dias_receber/i.test(String(r.error.message||''))&&o.dias_receber!==undefined){const quis=o.dias_receber>0||(o.pagamentos||[]).some(x=>x.dias>0);delete o.dias_receber;S.semDias=true;if(quis)throw erroUi('Para informar os dias de recebimento do cartão, atualize o banco de dados (migração 90).');r=await grava(o)}
   if(r.error&&/hora/i.test(String(r.error.message||''))&&(r.error.code==='42703'||r.error.code==='PGRST204'||/column/i.test(r.error.message||''))){
     delete o.hora;r=await grava(o);S.semHora=true;
   }
@@ -4168,11 +4194,15 @@ function formReceber(id){
   const a=S.atend.find(x=>x.id===id);if(!a)return;const c=cli(a.clienteId)||{nome:''};
   abrir(`<h2>Marcar como recebido</h2><form data-form="receber" data-id="${esc(id)}"><p>${esc(c.nome)} · ${esc(procTxt(a))} · <b>${brl(a.valor)}</b></p>
   <label for="r-pag">Forma de pagamento</label><select id="r-pag" name="pagamento">${['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Outro'].map(x=>`<option>${x}</option>`).join('')}</select>
+  <div id="r-dias-wrap" hidden><label for="r-dias" id="r-dias-l">Em quantos dias o cartão cai na conta?</label><input id="r-dias" name="dias" type="number" min="0" max="365" step="1" inputmode="numeric" style="max-width:150px" value="1"><p class="muted" style="margin:6px 0 0">É o prazo da sua maquininha. No faturamento, o valor entra inteiro nessa data, mesmo se for parcelado.</p></div>
   <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Confirmar</button></div></form>`);
 }
+function recDias(){const p=$('r-pag'),w=$('r-dias-wrap');if(!p||!w)return;w.hidden=!ehCartao(p.value);const i=$('r-dias');if(!w.hidden&&i&&!i.dataset.t){i.value=p.value==='Cartão de débito'?1:30}}
 async function salvarReceber(id,d){
-  const upd={pagamento:d.pagamento||'Pix'};if(!S.semPago){upd.pago=true;upd.pago_em=hoje()}
+  const upd={pagamento:d.pagamento||'Pix'};
+  if(ehCartao(upd.pagamento)){const n=Number(d.dias);if(String(d.dias||'').trim()===''||!(n>=0&&n<=365)||Math.round(n)!==n)throw erroUi('Informe em quantos dias o cartão cai na conta (de 0 a 365).');upd.dias_receber=n}else upd.dias_receber=0;if(!S.semPago){upd.pago=true;upd.pago_em=hoje()}
   let r=await sb.from('atendimentos').update(upd).eq('id',id);
+  if(r.error&&/dias_receber/i.test(String(r.error.message||''))){delete upd.dias_receber;r=await sb.from('atendimentos').update(upd).eq('id',id)}
   if(r.error&&/pago/i.test(String(r.error.message||''))){S.semPago=true;delete upd.pago;delete upd.pago_em;r=await sb.from('atendimentos').update(upd).eq('id',id)}
   if(r.error)throw r.error;
   await recarregar();toast('Pagamento registrado.');
@@ -5349,7 +5379,7 @@ function telaRel(){
   const L=(m?S.atend.filter(a=>plano(a).some(p=>p.mes===m)):S.atend).map(a=>({a,v:m?noMes(a,m):(Number(a.valor)||0)}));
   const feitos=S.atend.filter(a=>!m||String(a.data).startsWith(m));
   const tot=L.reduce((s,x)=>s+x.v,0),nCli=new Set(feitos.map(a=>a.clienteId)).size,mm=atual.slice(5,7);
-  const parc=m&&S.atend.some(a=>a.pagamento==='Cartão de crédito'&&PARC(a.parcelas)>1);
+  const parc=m&&S.atend.some(a=>partesPag(a).some(x=>x.dias>0));
   const aniv=S.clientes.filter(c=>c.nascimento&&String(c.nascimento).slice(5,7)===mm).sort((a,b)=>String(a.nascimento).slice(8).localeCompare(String(b.nascimento).slice(8)));
   const head=`<p class="so-print">${esc(S.nomeSalao||salaoNome())} — ${m?esc(mesNome(m)):'todo o período'}</p><div class="bar"><button class="btn ghost" data-act="imprimir">Imprimir / salvar em PDF</button><select id="mesRel" aria-label="Período"><option value="">Todo o período</option>${meses.map(x=>`<option value="${x}" ${x===m?'selected':''}>${esc(mesNome(x))}</option>`).join('')}</select></div>${segRel()}`;
   const vv=vdMes(m||''),despAt=feitos.reduce((x,a)=>x+desp(a),0),G=gastosDoMes(m),despTot=despAt+soma(G)+vv.c,totR=tot+vv.t,res=totR-despTot;
@@ -5360,7 +5390,7 @@ function telaRel(){
   if(S.relAba==='eq')return head+relEq(m);
   return head+resumo+`
   <div class="stats"><div class="stat"><b>${feitos.length}</b><span>atendimentos</span></div><div class="stat"><b>${nCli}</b><span>clientes atendidas</span></div><div class="stat"><b>${brl(feitos.length?soma(feitos)/feitos.length:0)}</b><span>ticket médio</span></div></div>`+
-  (parc?`<p class="muted" style="font-size:13px;margin:0 0 4px">Cartão de crédito parcelado: o valor é dividido pelas parcelas e cada parcela entra no mês em que cai. A 1ª parcela conta no mês do atendimento.</p>`:'')+
+  (parc?`<p class="muted" style="font-size:13px;margin:0 0 4px">Cartão: o valor entra inteiro no mês em que a maquininha libera (data do atendimento + dias informados), sem dividir pelas parcelas.</p>`:'')+
   graficos(m,L)+bloco('Clientes que mais gastaram',L.map(x=>({a:{cliente:(cli(x.a.clienteId)||{}).nome||'(cliente removida)'},v:x.v})),'cliente',10)+bloco('Por procedimento',L,'procTxt')+blocoComissao(m,L)+bloco('Por forma de pagamento',L,'pagamento')+blocoTaxa(m)+
   `<h3>Aniversariantes do mês</h3>`+(aniv.length?'<div class="list">'+aniv.map(c=>`<div class="item"><div class="grow"><span class="t">${esc(c.nome)}</span> <span class="tag">${esc(String(c.nascimento).slice(8))}/${mm}</span></div>${c.telefone?`<a class="wa" href="${zap(c.telefone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>`).join('')+'</div>':'<p class="muted">Nenhuma aniversariante neste mês.</p>');
 }
@@ -6058,6 +6088,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='ics-arq'){icsLe(t);return}
+  if(t.id==='r-pag'){const i=$('r-dias');if(i)delete i.dataset.t;recDias();return}
+  if(t.id==='r-dias'){t.dataset.t='1';return}
   if(t.id==='gal-f'){if(t.files&&t.files.length)galEnviar(t.files).then(()=>{t.value=''});return}
   if(t.id==='mesFiltro'){S.mesFiltro=t.value;render()}
   else if(t.id==='mesRel'){S.mesRel=t.value;render()}
