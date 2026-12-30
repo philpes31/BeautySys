@@ -664,6 +664,12 @@ const addMes=(m,k)=>{const [y,mo]=m.split('-').map(Number);const d=new Date(y,mo
    (data do atendimento + dias informados), sem dividir pelas parcelas. Pix, dinheiro e outros entram no dia do atendimento. */
 const ehCartao=f=>f==='Cartão de débito'||f==='Cartão de crédito';
 const diasRec=n=>Math.min(365,Math.max(0,Math.round(Number(n))||0));
+function maqCfg(){
+  const m=(S.agCfg&&S.agCfg.maquina&&typeof S.agCfg.maquina==='object')?S.agCfg.maquina:{};
+  const num=(v,d,mx)=>{if(v===''||v===null||v===undefined)return d;const n=Number(v);return isFinite(n)&&n>=0&&n<=mx?n:d};
+  return {auto:m.auto===true,debDias:Math.round(num(m.deb_dias,1,365)),credDias:Math.round(num(m.cred_dias,30,365)),debPct:num(m.deb_pct,0,30),credPct:num(m.cred_pct,0,30),parcPct:(m.parc_pct===''||m.parc_pct===null||m.parc_pct===undefined)?null:num(m.parc_pct,0,30)};
+}
+const taxaAuto=(forma,valor,parc)=>{const M=maqCfg();if(!M.auto)return 0;const pct=forma==='Cartão de débito'?M.debPct:forma==='Cartão de crédito'?((parc>1&&M.parcPct!==null)?M.parcPct:M.credPct):0;return Math.round((Number(valor)||0)*pct)/100};
 function partesPag(a){
   if(a.pagamentos&&a.pagamentos.length>1)return a.pagamentos.map(x=>({forma:x.forma,valor:Number(x.valor)||0,dias:ehCartao(x.forma)?diasRec(x.dias):0}));
   return [{forma:a.pagamento,valor:Number(a.valor)||0,dias:ehCartao(a.pagamento)?diasRec(a.diasReceber):0}];
@@ -1959,7 +1965,7 @@ function telaSalao(){
   const t=S.salao,ro=NV('config')!=='escrita'?'disabled':'';
   const f=(id,rot,extra,v)=>`<div><label for="cf-${id}">${rot}</label><input id="cf-${id}" name="${id}" value="${esc(v!==undefined?v:(t[id]||''))}" ${ro} ${extra||''}></div>`;
   const logo=S.logoNovo!==undefined?S.logoNovo:t.logo_url;
-  return blocoApp()+blocoNotaFiscal()+blocoAssinatura()+blocoIndicacao()+blocoSeguranca()+blocoHistorico()+blocoLgpd()+`<form data-form="config" class="panel" style="max-width:640px">
+  return blocoApp()+blocoNotaFiscal()+blocoMaquina()+blocoAssinatura()+blocoIndicacao()+blocoSeguranca()+blocoHistorico()+blocoLgpd()+`<form data-form="config" class="panel" style="max-width:640px">
   <h3 style="margin:0 0 10px;font-size:16px">Marca</h3>
   <div class="logo-linha"><div class="logo-prev" id="cf-prev">${logo?`<img src="${esc(logo)}" alt="Logotipo">`:'<span class="muted">Sem logotipo</span>'}</div>
   <div><input id="cf-logo" type="file" accept="image/png,image/jpeg,image/webp" ${ro}> ${logo&&!ro?'<button type="button" class="btn ghost sm" data-act="tiraLogo">Remover logotipo</button>':''}<p class="muted" style="font-size:12.5px;margin:6px 0 0">A imagem é reduzida automaticamente.</p></div></div>
@@ -2857,7 +2863,8 @@ function formPacote(cid){
   <label class="chk"><input type="checkbox" name="registrar" checked> Somar o valor no faturamento de hoje</label>
   <label for="pk-r">Pagamento</label><select id="pk-r" name="recebido"><option value="1">Já recebi</option>${S.semPago?'':'<option value="0">Ainda não recebi: cobrar pelo link (cartão em até 12x)</option>'}</select>
   <div id="pk-fw"><label for="pk-f">Forma de pagamento</label><select id="pk-f" name="pagamento">${['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Outro'].map(x=>`<option>${x}</option>`).join('')}</select></div>
-  <div id="pk-pw" hidden><label for="pk-pc">Parcelas no cartão de crédito</label><select id="pk-pc" name="parcelas">${Array.from({length:12},(_,i)=>i+1).map(n=>`<option value="${n}">${n}x</option>`).join('')}</select><p class="muted" style="margin:4px 0 0;font-size:13px">O valor entra no faturamento mês a mês, conforme as parcelas caem.</p></div>
+  <div id="pk-dw" hidden><label for="pk-dias">Em quantos dias o cartão cai na conta?</label><input id="pk-dias" name="dias_pk" type="number" min="0" max="365" step="1" inputmode="numeric" style="max-width:150px" value="1"><p class="muted" style="margin:4px 0 0;font-size:13px">No faturamento, o valor entra inteiro nessa data.</p></div>
+  <div id="pk-pw" hidden><label for="pk-pc">Parcelas no cartão de crédito</label><select id="pk-pc" name="parcelas">${Array.from({length:12},(_,i)=>i+1).map(n=>`<option value="${n}">${n}x</option>`).join('')}</select><p class="muted" style="margin:4px 0 0;font-size:13px">O valor entra inteiro no faturamento, na data em que a maquininha libera.</p></div>
   <p id="pk-dica" class="muted" hidden style="font-size:13px">Depois de vender, abra o atendimento do pacote e toque em <b>Cobrar pelo link</b>. A cliente escolhe as parcelas na hora de pagar e o pacote fica como pago sozinho.</p>
   <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Vender pacote</button></div></form>`);
 }
@@ -2866,6 +2873,7 @@ async function salvarPacote(cid,d){
   if(nome.length<2)throw erroUi('Dê um nome ao pacote.');
   if(total<1||total>100)throw erroUi('O pacote precisa ter de 1 a 100 sessões.');
   if(d.validade&&String(d.validade)<hoje())throw erroUi('A validade não pode ser no passado.');
+  if(d.registrar==='on'&&preco>0&&d.recebido!=='0'&&ehCartao(d.pagamento)){const n=Number(d.dias_pk);if(String(d.dias_pk||'').trim()===''||!(n>=0&&n<=365)||Math.round(n)!==n)throw erroUi('Informe em quantos dias o cartão cai na conta (de 0 a 365).')}
   const r=await sb.from('pacotes_cliente').insert({cliente_id:cid,nome,servico:d.servico||'',total_sessoes:total,preco,validade:d.validade||null,status:'ativo',usadas:0});
   if(r.error){if(/pacotes_cliente/i.test(String(r.error.message||''))||r.error.code==='42P01')throw erroUi('Rode o arquivo 18-pacotes-fidelidade.sql (ou o agendio-TUDO.sql) no Supabase para usar pacotes.');throw r.error}
   let aviso='';
@@ -2873,7 +2881,10 @@ async function salvarPacote(cid,d){
     const o={id:novoId(),cliente_id:cid,data:hoje(),procedimento:('Pacote: '+nome).slice(0,100),profissional:'',valor:preco,pagamento:d.pagamento||'Pix',parcelas:1,gasto_produtos:0,taxa_maquina:0,obs:'Venda de pacote de '+total+' sessões.'};
     const receber=d.recebido==='0'&&!S.semPago;
     if(receber){o.pago=false;o.pago_em=null;o.pagamento='';o.valor2=0}
-    else if(o.pagamento==='Cartão de crédito')o.parcelas=PARC(d.parcelas);
+    else{
+      if(o.pagamento==='Cartão de crédito')o.parcelas=PARC(d.parcelas);
+      if(ehCartao(o.pagamento)){const n=Number(d.dias_pk);if(String(d.dias_pk||'').trim()===''||!(n>=0&&n<=365)||Math.round(n)!==n)throw erroUi('Informe em quantos dias o cartão cai na conta (de 0 a 365).');o.dias_receber=n;const t=taxaAuto(o.pagamento,preco,o.parcelas);if(t>0)o.taxa_maquina=t}
+    }
     if(!S.semStatus)o.status='agendado';
     const r2=await sb.from('atendimentos').insert(o);
     if(r2.error)aviso=' O pacote foi criado, mas o valor não entrou no faturamento: registre um atendimento manualmente.';
@@ -3427,7 +3438,7 @@ function formAtend(id,clienteId,data){
     <div id="atx-pv" style="margin-top:8px" hidden></div>
     <div id="atx-rec" style="margin-top:8px" hidden></div></div>
   <div id="a-parc-wrap" ${credito?'':'hidden'}><label for="a-parc">Parcelas</label><select id="a-parc" name="parcelas">${Array.from({length:12},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===parcSel?'selected':''}>${n}x</option>`).join('')}</select><div id="a-parc-info" class="muted num"></div></div>
-  <div id="a-taxa-wrap" ${cartao?'':'hidden'}><label for="a-taxa">Taxa da máquina (R$)</label><input id="a-taxa" name="taxaMaquina" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(a.taxaMaquina||'')}"></div>
+  <div id="a-taxa-wrap" ${cartao?'':'hidden'}><label for="a-taxa">Taxa da máquina (R$)</label><input id="a-taxa" name="taxaMaquina" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(a.taxaMaquina||'')}" data-man="${id?'1':''}"><div id="a-taxa-info" class="muted" style="font-size:13px;margin-top:4px"></div></div>
   <details class="atx-mais" ${id&&(a.gorjeta||a.gastoProdutos||a.retorno||a.obs||a.sala)?'open':''}><summary>Mais opções</summary>
     <div><label for="a-dur">Duração (min)</label><input id="a-dur" name="duracao" type="number" min="5" max="720" step="5" inputmode="numeric" value="${esc(a.duracao||60)}"></div>
     <div><label for="a-gorj">Gorjeta (R$, opcional)</label><input id="a-gorj" name="gorjeta" type="number" step="0.01" min="0" inputmode="decimal" value="${a.gorjeta?esc(a.gorjeta):''}" placeholder="0,00"><p class="muted" style="margin:4px 0 0">É repassada inteira à profissional e não entra no faturamento do salão.</p></div>
@@ -3465,6 +3476,14 @@ function atualizaParc(){
   const v2=p2?(Number($('a-val2').value)||0):0,xs=exVals(),pcs=[Number($('a-val').value)||0,...(p2?[v2]:[]),...xs.map(x=>x.valor)],v=pcs.reduce((t,x)=>t+x,0),n=PARC($('a-parc').value);
   $('a-total').innerHTML=pcs.length>1?`Total do atendimento: <b>${brl(v)}</b> (${pcs.map(brl).join(' + ')})`:'';
   $('a-parc-info').textContent=cred&&v>0?`${n}x de ${brl(v/n)}`:'';
+  const tx=$('a-taxa'),M=maqCfg(),inf=$('a-taxa-info');
+  if(cartao&&tx&&M.auto&&!tx.dataset.man){
+    const ps=[...document.querySelectorAll('.atx-pvi')],sl=sel,np=cred?n:1;
+    const partes=sl.length>1&&ps.length?sl.map(f2=>({f:f2,v:din((ps.find(x=>x.dataset.f===f2)||{}).value)})):[{f:sl[0],v}];
+    const t=Math.round(partes.reduce((x,q)=>x+taxaAuto(q.f,q.v,np),0)*100)/100;
+    tx.value=t>0?String(t):'';
+    if(inf)inf.textContent='Calculada pela configuração da maquininha. Digite outro valor para ajustar à mão.';
+  }else if(inf)inf.textContent='';
   const prod=din($('a-prod').value),taxa=cartao?din($('a-taxa').value):0;
   $('a-liq').textContent=(prod>0||taxa>0)&&v>0?`Resultado do atendimento: ${brl(v)} − ${brl(prod+taxa)} de despesas = ${brl(v-prod-taxa)}`:'';
 }
@@ -3518,7 +3537,7 @@ function atUi(){
     [...g('atx-pago').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===pg.value)));
     const sel=selPag();
     g('atx-forma').innerHTML=[...fp.options].filter(o=>o.value).map(o=>`<button type="button" class="atx-chip" data-forma="${esc(o.value)}" aria-pressed="${sel.includes(o.value)}">${esc(o.value)}</button>`).join('');
-    pRec(sel);
+    pRec(sel);atualizaParc();
     const pv=g('atx-pv');if(!pv)return;
     if(sel.length<2){pv.hidden=true;pv.innerHTML='';pv.dataset.k='';return}
     const k=sel.join('|');
@@ -3539,7 +3558,7 @@ function atUi(){
       let mapa={};try{mapa=JSON.parse(fp.dataset.dv||'{}')||{}}catch(e){}
       box.querySelectorAll('.atx-dias-i').forEach(i=>{mapa[i.dataset.f]=i.value});fp.dataset.dv=JSON.stringify(mapa);
       box.dataset.k=k;
-      box.innerHTML=cs.map(x=>{const v=mapa[x]!==undefined&&mapa[x]!==''?mapa[x]:(x==='Cartão de débito'?1:30);return `<label for="dias-${x==='Cartão de débito'?'d':'c'}">Em quantos dias o ${esc(x.toLowerCase())} cai na conta?</label><input id="dias-${x==='Cartão de débito'?'d':'c'}" class="atx-dias-i" data-f="${esc(x)}" type="number" min="0" max="365" step="1" inputmode="numeric" style="max-width:150px" value="${esc(v)}">`}).join('')+'<p class="muted" style="margin:6px 0 0">É o prazo da sua maquininha. No faturamento, o valor entra inteiro nessa data, mesmo se for parcelado.</p>';
+      box.innerHTML=cs.map(x=>{const v=mapa[x]!==undefined&&mapa[x]!==''?mapa[x]:(x==='Cartão de débito'?(maqCfg().auto?maqCfg().debDias:1):(maqCfg().auto?maqCfg().credDias:30));return `<label for="dias-${x==='Cartão de débito'?'d':'c'}">Em quantos dias o ${esc(x.toLowerCase())} cai na conta?</label><input id="dias-${x==='Cartão de débito'?'d':'c'}" class="atx-dias-i" data-f="${esc(x)}" type="number" min="0" max="365" step="1" inputmode="numeric" style="max-width:150px" value="${esc(v)}">`}).join('')+'<p class="muted" style="margin:6px 0 0">É o prazo da sua maquininha. No faturamento, o valor entra inteiro nessa data, mesmo se for parcelado.</p>';
     }
     box.hidden=false;
   }
@@ -4197,10 +4216,13 @@ function formReceber(id){
   <div id="r-dias-wrap" hidden><label for="r-dias" id="r-dias-l">Em quantos dias o cartão cai na conta?</label><input id="r-dias" name="dias" type="number" min="0" max="365" step="1" inputmode="numeric" style="max-width:150px" value="1"><p class="muted" style="margin:6px 0 0">É o prazo da sua maquininha. No faturamento, o valor entra inteiro nessa data, mesmo se for parcelado.</p></div>
   <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Confirmar</button></div></form>`);
 }
-function recDias(){const p=$('r-pag'),w=$('r-dias-wrap');if(!p||!w)return;w.hidden=!ehCartao(p.value);const i=$('r-dias');if(!w.hidden&&i&&!i.dataset.t){i.value=p.value==='Cartão de débito'?1:30}}
+function recDias(){const p=$('r-pag'),w=$('r-dias-wrap');if(!p||!w)return;w.hidden=!ehCartao(p.value);const i=$('r-dias');if(!w.hidden&&i&&!i.dataset.t){const M=maqCfg();i.value=p.value==='Cartão de débito'?(M.auto?M.debDias:1):(M.auto?M.credDias:30)}}
 async function salvarReceber(id,d){
   const upd={pagamento:d.pagamento||'Pix'};
-  if(ehCartao(upd.pagamento)){const n=Number(d.dias);if(String(d.dias||'').trim()===''||!(n>=0&&n<=365)||Math.round(n)!==n)throw erroUi('Informe em quantos dias o cartão cai na conta (de 0 a 365).');upd.dias_receber=n}else upd.dias_receber=0;if(!S.semPago){upd.pago=true;upd.pago_em=hoje()}
+  if(ehCartao(upd.pagamento)){const n=Number(d.dias);if(String(d.dias||'').trim()===''||!(n>=0&&n<=365)||Math.round(n)!==n)throw erroUi('Informe em quantos dias o cartão cai na conta (de 0 a 365).');upd.dias_receber=n;
+    const at0=S.atend.find(x=>x.id===id)||S.atendTodos.find(x=>x.id===id)||{};
+    if(!(Number(at0.taxaMaquina)>0)){const t=taxaAuto(upd.pagamento,at0.valor,PARC(at0.parcelas));if(t>0)upd.taxa_maquina=t}
+  }else upd.dias_receber=0;if(!S.semPago){upd.pago=true;upd.pago_em=hoje()}
   let r=await sb.from('atendimentos').update(upd).eq('id',id);
   if(r.error&&/dias_receber/i.test(String(r.error.message||''))){delete upd.dias_receber;r=await sb.from('atendimentos').update(upd).eq('id',id)}
   if(r.error&&/pago/i.test(String(r.error.message||''))){S.semPago=true;delete upd.pago;delete upd.pago_em;r=await sb.from('atendimentos').update(upd).eq('id',id)}
@@ -4549,6 +4571,35 @@ function blocoNotaFiscal(){
   return `<div class="panel" style="margin-bottom:14px;max-width:640px"><b>Nota fiscal de serviço</b>
   <p class="muted" style="margin:4px 0 8px">${n.ativo?'Ligada: a aba Nota fiscal aparece no menu e você pode emitir notas dos atendimentos.':'Desligada: a aba Nota fiscal fica escondida. Ligue se o seu salão vai emitir nota.'}</p>
   ${pode?`<div class="row-actions"><button class="btn${n.ativo?' ghost':''}" data-act="nfAtivo">${n.ativo?'Desligar a nota fiscal':'Ligar a nota fiscal'}</button></div>`:'<p class="muted">Só quem administra o financeiro pode ligar ou desligar.</p>'}</div>`;
+}
+function blocoMaquina(){
+  if(S.legado||S.semAg||!S.agCfg||NV('config')!=='escrita')return '';
+  const m=maqCfg(),pc=v=>String(v).replace('.',',')+'%';
+  return `<div class="panel" style="margin-bottom:14px;max-width:640px"><b>Maquininha de cartão</b>
+  <p class="muted" style="margin:4px 0 8px">${m.auto?`Preenchimento automático ligado: o débito cai em ${m.debDias} dia(s) com taxa de ${pc(m.debPct)} e o crédito em ${m.credDias} dia(s) com taxa de ${pc(m.credPct)}${m.parcPct!==null?' (parcelado: '+pc(m.parcPct)+')':''}. Em cada atendimento você ainda pode mudar à mão.`:'Preenchimento automático desligado: você digita os dias e a taxa da máquina em cada atendimento.'}</p>
+  <div class="row-actions"><button class="btn ghost" data-act="maqForm">Configurar maquininha</button></div></div>`;
+}
+function formMaquina(){
+  const m=maqCfg(),v=x=>x===null||x===undefined?'':String(x);
+  abrir(`<h2>Maquininha de cartão</h2><form data-form="maq">
+  <label class="chk"><input type="checkbox" name="auto" ${m.auto?'checked':''}> Preencher sozinho os dias e a taxa da máquina em cada atendimento</label>
+  <p class="muted" style="margin:4px 0 10px">Desmarque para digitar tudo à mão. Mesmo ligado, você pode mudar os valores em cada atendimento.</p>
+  <b>Cartão de débito</b>
+  <label for="mq-dd">Dias para cair na conta</label><input id="mq-dd" name="deb_dias" type="number" min="0" max="365" step="1" inputmode="numeric" value="${m.debDias}">
+  <label for="mq-dp">Taxa da máquina (%)</label><input id="mq-dp" name="deb_pct" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${v(m.debPct||'')}">
+  <b style="display:block;margin-top:12px">Cartão de crédito</b>
+  <label for="mq-cd">Dias para cair na conta</label><input id="mq-cd" name="cred_dias" type="number" min="0" max="365" step="1" inputmode="numeric" value="${m.credDias}">
+  <label for="mq-cp">Taxa da máquina à vista (%)</label><input id="mq-cp" name="cred_pct" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${v(m.credPct||'')}">
+  <label for="mq-pp">Taxa da máquina parcelado, de 2x a 12x (%) <span class="muted">(opcional)</span></label><input id="mq-pp" name="parc_pct" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${v(m.parcPct)}" placeholder="Em branco: usa a taxa à vista">
+  <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Salvar</button></div></form>`);
+}
+async function salvarMaquina(d){
+  const int=(v,nome)=>{const n=Number(String(v==null?'':v).trim());if(String(v==null?'':v).trim()===''||!(n>=0&&n<=365)||Math.round(n)!==n)throw erroUi('Os dias de '+nome+' precisam ser um número inteiro de 0 a 365.');return n};
+  const pct=(v,nome,opc)=>{const t=String(v==null?'':v).trim().replace(',','.');if(t==='')return opc?'':0;const n=Number(t);if(!(n>=0&&n<=30))throw erroUi('A taxa '+nome+' precisa estar entre 0 e 30.');return Math.round(n*100)/100};
+  const m={auto:d.auto==='on',deb_dias:int(d.deb_dias,'débito'),cred_dias:int(d.cred_dias,'crédito'),deb_pct:pct(d.deb_pct,'do débito'),cred_pct:pct(d.cred_pct,'do crédito')};
+  const pp=pct(d.parc_pct,'do crédito parcelado',true);if(pp!=='')m.parc_pct=pp;
+  const cfg=Object.assign({},S.agCfg,{maquina:m});
+  await salvarAgCfg(cfg);
 }
 async function nfAtivo(){
   const ativo=!(S.nf&&S.nf.ativo);
@@ -5348,17 +5399,27 @@ async function caixaFechar(){
   }catch(e){falha(e)}finally{S.busy=false}
 }
 const diaCaixa=x=>{const p=String(x.pagoEm||''),d=String(x.data||'');return p&&p>d?p:d};
+function entradasCx(){
+  const L=[];
+  S.atend.forEach(a=>{
+    if(aberto(a)||a.pagamento===CP_PAG)return;
+    const base=diaCaixa(a);
+    partesPag(a).forEach(q=>{if(!q.valor)return;L.push({a,forma:q.forma||'Sem forma informada',valor:q.valor,dia:q.dias>0?addDia(base,q.dias):base,dias:q.dias})});
+  });
+  return L;
+}
 function relDia(){
-  const d=S.diaRel||hoje(),f=x=>diaCaixa(x)===d;
-  const feitos=S.atend.filter(a=>a.data===d),caixa=S.atend.filter(a=>!aberto(a)&&f(a)&&a.pagamento!==CP_PAG),pend=feitos.filter(aberto),
+  const d=S.diaRel||hoje();
+  const feitos=S.atend.filter(a=>a.data===d),cx=entradasCx().filter(e=>e.dia===d),pend=feitos.filter(aberto),
     contas=S.gastos.filter(g=>g.data===d),custos=feitos.reduce((x,a)=>x+desp(a),0),
-    cpd=cpDia(d),vdd=vdDia(d),rec=soma(caixa)+cpd.t+vdd.t,dContas=soma(contas),saldo=rec-dContas-custos;
-  const porForma={};caixa.forEach(a=>{if(a.pagamentos&&a.pagamentos.length>1){a.pagamentos.forEach(x=>{porForma[x.forma]=(porForma[x.forma]||0)+x.valor});return}const k=a.pagamento||'Sem forma informada';porForma[k]=(porForma[k]||0)+(Number(a.valor)||0)});
+    cpd=cpDia(d),vdd=vdDia(d),rec=Math.round(cx.reduce((t,e)=>t+e.valor,0)*100)/100+cpd.t+vdd.t,dContas=soma(contas),saldo=rec-dContas-custos;
+  const porForma={};cx.forEach(e=>{porForma[e.forma]=(porForma[e.forma]||0)+e.valor});
   Object.entries(cpd.porForma).forEach(([k,v])=>{porForma[k]=(porForma[k]||0)+v});
   Object.entries(vdd.porForma).forEach(([k,v])=>{porForma[k]=(porForma[k]||0)+v});
   const formas=Object.entries(porForma).sort((x,y)=>y[1]-x[1]);
   const nav=`<div class="bar"><button class="btn ghost" data-act="diaRel" data-id="-1" aria-label="Dia anterior">‹</button><input type="date" id="diaRelData" value="${d}" aria-label="Dia do fechamento"><button class="btn ghost" data-act="diaRel" data-id="1" aria-label="Próximo dia">›</button><button class="btn ghost" data-act="diaRel" data-id="0">Hoje</button><button class="btn ghost" data-act="imprimir">Imprimir / salvar em PDF</button></div>`;
   const k=(v,l,c)=>`<div class="stat"><b class="${c||''}">${v}</b><span>${l}</span></div>`;
+  const itemCx=e=>{const a=e.a,c=cli(a.clienteId)||{nome:'(cliente removida)'};return `<div class="item"><div class="grow"><div class="t">${esc(c.nome)}</div><div class="muted num">${esc(procTxt(a))} · ${esc(e.forma)} · atendimento de ${fd(a.data)}${e.dias>0?' · cartão liberado após '+e.dias+' dia(s)':''}</div></div><div class="side-val">${brl(e.valor)}</div></div>`};
   const item=a=>{const c=cli(a.clienteId)||{nome:'(cliente removida)'};return `<div class="item"><div class="grow"><div class="t">${a.hora?esc(a.hora)+' · ':''}${esc(c.nome)}</div><div class="muted num">${esc(procTxt(a))} · ${esc(a.profissional||'')}${aberto(a)?' · <b>não pago</b>':a.pagamento?' · '+esc(a.pagamento):''}${diaCaixa(a)!==a.data?' · recebido em '+fd(diaCaixa(a)):''}</div></div><div class="side-val">${brl(a.valor)}</div></div>`};
   return `<p class="so-print">${esc(S.nomeSalao||salaoNome())} — fechamento de ${fd(d)}</p>`+segRel()+nav+
   `<div class="stats">${k(brl(rec),'entrou no caixa')}${k(brl(dContas+custos),'despesas do dia')}${k(brl(saldo),'saldo do dia',saldo<0?'neg':'')}${k(brl(soma(pend)),'a receber ('+pend.length+')')}</div>
@@ -5366,7 +5427,7 @@ function relDia(){
   (cpd.itens.length?`<h3>Cartões-presente do dia</h3><div class="list">${cpd.itens.map(x=>`<div class="item"><div class="grow"><div class="t">${x.m.tipo==='venda'?'Venda':'Cancelamento'} · ${esc(x.c.codigo||'')}</div><div class="muted">${esc(x.c.presenteado||x.c.comprador||'')}${x.c.forma?' · '+esc(x.c.forma):''}</div></div><div class="side-val">${brl(x.v)}</div></div>`).join('')}</div><p class="muted" style="font-size:13px">Vender um cartão entra no caixa do dia. Quando a cliente usa o saldo, o atendimento fica pago com “Cartão-presente” e não entra no caixa de novo.</p>`:'')+
   (vdd.itens.length?`<h3>Vendas de produtos do dia</h3><div class="list">${vdd.itens.map(v=>`<div class="item"><div class="grow"><div class="t">${esc((v.clienteId&&cli(v.clienteId)&&cli(v.clienteId).nome)||'Venda de produtos')}</div><div class="muted">${esc(v.forma||'')}${v.forma===CP_PAG?' · pago com saldo de cartão, não entra no caixa':''}</div></div><div class="side-val">${brl(v.total)}</div></div>`).join('')}</div>`:'')+
   `<h3>Atendimentos do dia (${feitos.length})</h3>`+(feitos.length?'<div class="list">'+feitos.sort(byHora).map(item).join('')+'</div>':'<p class="muted">Nenhum atendimento neste dia.</p>')+
-  (caixa.some(a=>a.data!==d)?`<h3>Recebido hoje de atendimentos de outros dias</h3><div class="list">${caixa.filter(a=>a.data!==d).map(item).join('')}</div>`:'')+
+  (cx.some(e=>e.a.data!==d)?`<h3>Recebido hoje de atendimentos de outros dias</h3><div class="list">${cx.filter(e=>e.a.data!==d).map(itemCx).join('')}</div><p class="muted" style="font-size:13px">Cartão entra no caixa na data em que a maquininha libera o valor.</p>`:'')+
   `<h3>Despesas</h3>`+(contas.length||custos>0?'<div class="list">'+contas.map(g=>`<div class="item"><div class="grow"><div class="t">${esc(g.descricao||g.categoria)}</div><div class="muted">${esc(g.categoria)}</div></div><div class="side-val">${brl(g.valor)}</div></div>`).join('')+(custos>0?`<div class="item"><div class="grow"><div class="t">Produtos e taxa da máquina dos atendimentos</div></div><div class="side-val">${brl(custos)}</div></div>`:'')+'</div>':'<p class="muted">Nenhuma despesa neste dia.</p>');
 }
 function telaRel(){
@@ -5652,7 +5713,7 @@ function exportContador(){
   const q=v=>{let t=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(t)&&!/^[+-]?[\d\s().,-]+$/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
   const num=v=>(Math.round((Number(v)||0)*100)/100).toFixed(2).replace('.',',');
   const L=[];
-  S.atend.filter(a=>!aberto(a)&&!inativo(a)&&a.pagamento!==CP_PAG&&diaCaixa(a).slice(0,7)===ym&&(Number(a.valor)||0)!==0).forEach(a=>{const c=cli(a.clienteId)||{};L.push([diaCaixa(a),'Entrada','Atendimento',procTxt(a)+(c.nome?' - '+c.nome:''),a.pagamento||'Sem forma informada',a.valor])});
+  entradasCx().filter(e=>!inativo(e.a)&&e.dia.slice(0,7)===ym).forEach(e=>{const a=e.a,c=cli(a.clienteId)||{};L.push([e.dia,'Entrada','Atendimento',procTxt(a)+(c.nome?' - '+c.nome:''),e.forma,e.valor])});
   (S.vendas||[]).filter(v=>v.status==='ativa'&&v.forma!==CP_PAG&&String(v.data).slice(0,7)===ym).forEach(v=>{const c=cli(v.clienteId)||{};L.push([v.data,'Entrada','Venda de produtos',c.nome||'Venda avulsa',v.forma||'Sem forma informada',v.total])});
   const dias=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
   for(let i=1;i<=dias;i++){const d=ym+'-'+String(i).padStart(2,'0'),r=cpDia(d);r.itens.forEach(x=>L.push([d,x.v>=0?'Entrada':'Saída','Cartão-presente/pacote',(x.c&&x.c.nome)||'Cartão',(x.c&&x.c.forma)||'Sem forma informada',Math.abs(x.v)]))}
@@ -5715,9 +5776,9 @@ function exportXlsx(){
   const ordN=(a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'),ordD=(a,b)=>String(a.data).localeCompare(String(b.data));
   const abas=[
     ['Clientes',['ID','Nome','Telefone','Nascimento','Observações'],[...S.clientes].sort(ordN).map(c=>[c.id,c.nome,c.telefone,c.nascimento,c.obs]),['t','t','t','d','t'],[38,30,16,14,40]],
-    ['Atendimentos',['ID','ID da cliente','Cliente','Data','Horário','Procedimento','Profissional','Valor','Pagamento','Parcelas','Gasto com produtos','Taxa da máquina','Retorno','Observações','Segundo procedimento'],
-      [...S.atend].sort(ordD).map(a=>[a.id,a.clienteId,(cli(a.clienteId)||{}).nome||'',a.data,a.hora,a.procedimento,a.profissional,a.valor,a.pagamento,a.pagamento==='Cartão de crédito'?PARC(a.parcelas):'',a.gastoProdutos,a.taxaMaquina,a.retorno,a.obs,a.procedimento2]),
-      ['t','t','t','d','t','t','t','m','t','n','m','m','d','t','t'],[38,38,28,12,8,20,14,12,18,9,18,16,12,40,22]],
+    ['Atendimentos',['ID','ID da cliente','Cliente','Data','Horário','Procedimento','Profissional','Valor','Pagamento','Parcelas','Gasto com produtos','Taxa da máquina','Retorno','Observações','Segundo procedimento','Dias para receber'],
+      [...S.atend].sort(ordD).map(a=>[a.id,a.clienteId,(cli(a.clienteId)||{}).nome||'',a.data,a.hora,a.procedimento,a.profissional,a.valor,a.pagamento,a.pagamento==='Cartão de crédito'?PARC(a.parcelas):'',a.gastoProdutos,a.taxaMaquina,a.retorno,a.obs,a.procedimento2,ehCartao(a.pagamento)?diasRec(a.diasReceber):'']),
+      ['t','t','t','d','t','t','t','m','t','n','m','m','d','t','t','n'],[38,38,28,12,8,20,14,12,18,9,18,16,12,40,22,12]],
     ['Despesas',['ID','Data','Categoria','Descrição','Valor'],[...S.gastos].sort(ordD).map(g=>[g.id,g.data,g.categoria,g.descricao,g.valor]),['t','d','t','t','m'],[38,12,24,40,12]],
     ['Produtos',['ID','Nome','Categoria','Unidade','Conteúdo da embalagem','Preço da embalagem','Uso por aplicação','Perda (%)','Estoque atual (na unidade)','Estoque mínimo (embalagens)','Fornecedor','Validade','Observações'],
       [...S.produtos].sort(ordN).map(p=>[p.id,p.nome,p.categoria,p.unidade,p.conteudo,p.preco,p.uso,p.perda,r4(p.estoque),p.minimo,p.fornecedor,p.validade,p.obs]),
@@ -5824,8 +5885,8 @@ async function lerXlsx(buf){
   return {achou:!!(abas.clientes||abas.atendimentos||abas.despesas||abas.produtos||abas.fichas),
     clientes:tabela(abas.clientes,{id:['id','id da cliente'],nome:['nome','cliente'],telefone:['telefone','celular','whatsapp'],nascimento:['nascimento','data de nascimento'],obs:['observacoes','obs']})
       .map(o=>({id:tx(o.id),nome:tx(o.nome),telefone:tx(o.telefone),nascimento:nData(o.nascimento),obs:tx(o.obs)})),
-    atendimentos:tabela(abas.atendimentos,{id:['id','id do atendimento'],clienteId:['id da cliente','id cliente'],cliente:['cliente','nome da cliente','nome'],data:['data'],hora:['horario','hora'],procedimento:['procedimento'],procedimento2:['segundo procedimento'],profissional:['profissional'],valor:['valor'],pagamento:['pagamento','forma de pagamento'],parcelas:['parcelas'],gastoProdutos:['gasto com produtos','gastos com produtos'],taxaMaquina:['taxa da maquina'],retorno:['retorno','retorno previsto'],obs:['observacoes','obs']})
-      .map(o=>({id:tx(o.id),clienteId:tx(o.clienteId),cliente:tx(o.cliente),data:nData(o.data),hora:o.hora===undefined?undefined:nHora(o.hora),procedimento:tx(o.procedimento),procedimento2:o.procedimento2===undefined?undefined:tx(o.procedimento2),profissional:tx(o.profissional),valor:nNum(o.valor),pagamento:tx(o.pagamento),parcelas:nNum(o.parcelas),gastoProdutos:nNum(o.gastoProdutos),taxaMaquina:nNum(o.taxaMaquina),retorno:nData(o.retorno),obs:tx(o.obs)})),
+    atendimentos:tabela(abas.atendimentos,{id:['id','id do atendimento'],clienteId:['id da cliente','id cliente'],cliente:['cliente','nome da cliente','nome'],data:['data'],hora:['horario','hora'],procedimento:['procedimento'],procedimento2:['segundo procedimento'],profissional:['profissional'],valor:['valor'],pagamento:['pagamento','forma de pagamento'],parcelas:['parcelas'],gastoProdutos:['gasto com produtos','gastos com produtos'],taxaMaquina:['taxa da maquina'],retorno:['retorno','retorno previsto'],obs:['observacoes','obs'],diasReceber:['dias para receber']})
+      .map(o=>({id:tx(o.id),clienteId:tx(o.clienteId),cliente:tx(o.cliente),data:nData(o.data),hora:o.hora===undefined?undefined:nHora(o.hora),procedimento:tx(o.procedimento),procedimento2:o.procedimento2===undefined?undefined:tx(o.procedimento2),profissional:tx(o.profissional),valor:nNum(o.valor),pagamento:tx(o.pagamento),parcelas:nNum(o.parcelas),gastoProdutos:nNum(o.gastoProdutos),taxaMaquina:nNum(o.taxaMaquina),diasReceber:o.diasReceber===undefined?undefined:nNum(o.diasReceber),retorno:nData(o.retorno),obs:tx(o.obs)})),
     despesas:tabela(abas.despesas,{id:['id'],data:['data'],categoria:['categoria'],descricao:['descricao','observacoes'],valor:['valor']})
       .map(o=>({id:tx(o.id),data:nData(o.data),categoria:tx(o.categoria),descricao:tx(o.descricao),valor:nNum(o.valor)})),
     produtos:tabela(abas.produtos,{id:['id'],nome:['nome','produto'],categoria:['categoria'],unidade:['unidade','unidade de medida'],conteudo:['conteudo da embalagem','conteudo'],preco:['preco da embalagem','preco'],uso:['uso por aplicacao'],perda:['perda'],estoque:['estoque atual na unidade','estoque atual'],minimo:['estoque minimo embalagens','estoque minimo'],fornecedor:['fornecedor'],validade:['validade'],obs:['observacoes','obs']})
@@ -5894,7 +5955,7 @@ async function importar(file){
     if(!o||!idOk(o.id)||!idOk(o.clienteId)||!ids.has(remap.get(o.clienteId)||o.clienteId)||!dataOk(o.data)||!txt(o.procedimento).trim()){pulou++;return}
     const cred=o.pagamento==='Cartão de crédito';
     am.set(o.id,{id:o.id,cliente_id:remap.get(o.clienteId)||o.clienteId,data:o.data,procedimento:txt(o.procedimento).trim(),...(S.semProc2||o.procedimento2===undefined?{}:{procedimento2:txt(o.procedimento2).trim().slice(0,60)}),...(S.semPago||o.pago===undefined?{}:{valor2:Math.min(Math.max(0,Number(o.valor)||0),Math.max(0,Number(o.valor2)||0)),pago:o.pago!==false,pago_em:o.pago===false?null:(dataOk(o.pagoEm)?o.pagoEm:null)}),profissional:txt(o.profissional),
-      valor:Math.max(0,Number(o.valor)||0),pagamento:txt(o.pagamento),parcelas:cred?PARC(o.parcelas):1,hora:S.semEst?undefined:(o.hora===undefined?((exA.get(o.id)||{}).hora||null):(horaOk(o.hora)?o.hora:null)),gasto_produtos:dv(o.gastoProdutos,(exA.get(o.id)||{}).gastoProdutos),taxa_maquina:dv(o.taxaMaquina,(exA.get(o.id)||{}).taxaMaquina),retorno:dataOk(o.retorno)?o.retorno:null,obs:txt(o.obs),...(STATUS_OK.includes(o.status)&&!S.semStatus?{status:o.status}:{})});
+      valor:Math.max(0,Number(o.valor)||0),pagamento:txt(o.pagamento),parcelas:cred?PARC(o.parcelas):1,hora:S.semEst?undefined:(o.hora===undefined?((exA.get(o.id)||{}).hora||null):(horaOk(o.hora)?o.hora:null)),gasto_produtos:dv(o.gastoProdutos,(exA.get(o.id)||{}).gastoProdutos),taxa_maquina:dv(o.taxaMaquina,(exA.get(o.id)||{}).taxaMaquina),dias_receber:cred||o.pagamento==='Cartão de débito'?diasRec(o.diasReceber===undefined?(exA.get(o.id)||{}).diasReceber:o.diasReceber):0,retorno:dataOk(o.retorno)?o.retorno:null,obs:txt(o.obs),...(STATUS_OK.includes(o.status)&&!S.semStatus?{status:o.status}:{})});
   });
   const gm=new Map();
   d.despesas.forEach(o=>{
@@ -6028,7 +6089,7 @@ document.addEventListener('click',e=>{
     ocultaPassos:()=>{LS.set('salao_passos_off','1');render();toast('Primeiros passos ocultados. Para ver de novo, use o botão no cartão Agendamento online.')},
     mostraPassos:()=>{LS.set('salao_passos_off','');render()},
     novoServico:()=>formServico(''),exportContador:()=>exportContador(),feriados:()=>formFeriados(),icsAbrir:()=>formIcs(),icsImporta:()=>icsImporta().catch(x=>toast(falha(x),true)),editServico:()=>formServico(id),delServico:()=>removerServico(id).catch(x=>toast(falha(x),true)),novoBloq:()=>formBloq(a.dataset.data),delBloq:()=>confirmar('Remover este bloqueio?','O horário volta a ficar livre.','Remover',async()=>{const r=await sb.from('bloqueios').delete().eq('id',id);if(r.error)throw r.error;await recarregar();toast('Bloqueio removido.')}),
-    metaProf:()=>formMetaProf(id),diaCol:()=>{const b=S.agDiaCol||hoje();S.agDiaCol=id==='0'?hoje():addDia(b,+id);render()},cobrarLink:()=>cobrarLink(id),balcao:()=>balcaoAbrir(),balcaoSair:()=>balcaoSair(),balcaoChegou:async()=>{const x=S.atendTodos.find(y=>y.id===id),c=x&&cli(x.clienteId);try{await filaMarca(id,'aguardando');toast('Chegada registrada'+(c?': '+c.nome:'')+'.')}catch(e){falha(e)}balcaoAtualiza()},novoAtend:()=>formAtend(null,a.dataset.cliente,a.dataset.data),receber:()=>formReceber(id),agVis:()=>{S.agVis=['mes','lista','fila','dia'].includes(id)?id:'sem';if(id!=='fila')LS.set('salao_ag_vis',S.agVis);render()},filaMarca:()=>filaMarca(id,a.dataset.st),reciboCom:()=>reciboCom(id),etqFiltro:()=>{S.etqFiltro=id||'';render()},galRemover:()=>confirmar('Remover esta foto?','Ela deixa de aparecer na página de agendamento.','Remover',()=>galRemover(id)),agMes:()=>{S.agMes=id==='0'?0:(S.agMes||0)+Number(id);S.agDia=null;render()},agDia:()=>{S.agDia=id;render()},agSem:()=>{S.agSem=id==='0'?0:(S.agSem||0)+Number(id);render()},meta:()=>formMeta(),imprimir:()=>window.print(),editAtend:()=>formAtend(id),delAtend:()=>pedirDelAtend(id),
+    maqForm:()=>formMaquina(),metaProf:()=>formMetaProf(id),diaCol:()=>{const b=S.agDiaCol||hoje();S.agDiaCol=id==='0'?hoje():addDia(b,+id);render()},cobrarLink:()=>cobrarLink(id),balcao:()=>balcaoAbrir(),balcaoSair:()=>balcaoSair(),balcaoChegou:async()=>{const x=S.atendTodos.find(y=>y.id===id),c=x&&cli(x.clienteId);try{await filaMarca(id,'aguardando');toast('Chegada registrada'+(c?': '+c.nome:'')+'.')}catch(e){falha(e)}balcaoAtualiza()},novoAtend:()=>formAtend(null,a.dataset.cliente,a.dataset.data),receber:()=>formReceber(id),agVis:()=>{S.agVis=['mes','lista','fila','dia'].includes(id)?id:'sem';if(id!=='fila')LS.set('salao_ag_vis',S.agVis);render()},filaMarca:()=>filaMarca(id,a.dataset.st),reciboCom:()=>reciboCom(id),etqFiltro:()=>{S.etqFiltro=id||'';render()},galRemover:()=>confirmar('Remover esta foto?','Ela deixa de aparecer na página de agendamento.','Remover',()=>galRemover(id)),agMes:()=>{S.agMes=id==='0'?0:(S.agMes||0)+Number(id);S.agDia=null;render()},agDia:()=>{S.agDia=id;render()},agSem:()=>{S.agSem=id==='0'?0:(S.agSem||0)+Number(id);render()},meta:()=>formMeta(),imprimir:()=>window.print(),editAtend:()=>formAtend(id),delAtend:()=>pedirDelAtend(id),
     abrir:()=>{S.view='clientes';S.sel=id;render();window.scrollTo(0,0)},
     novoVale:()=>formVale(),delVale:()=>confirmar('Excluir este vale?','O valor volta a entrar na comissão a pagar.','Excluir',async()=>{const r=await sb.from('vales').delete().eq('id',id);if(r.error)throw r.error;await recarregar();toast('Vale excluído.')}),
     relAba:()=>{S.relAba=id;render()},indPer:()=>{S.indPer=Number(id);render()},calLink:()=>{calLink(a.dataset.prof||'',false).catch(x=>toast(falha(x),true))},calRenovar:()=>{const prof2=a.dataset.prof||'';confirmar('Gerar um link novo?','O link atual deixa de funcionar. Quem assinou precisa assinar de novo com o link novo.','Gerar link novo',()=>calLink(prof2,true).then(()=>{throw {mantem:true}},x=>{toast(falha(x),true)}))},vgDias:()=>{S.vgDias=Number(id);render()},vgAviso:()=>vagasAviso(id),vgZap:()=>vgZap(id),vgCopiar:()=>vgCopiar(),caixaFechar:caixaFechar,diaRel:()=>{S.diaRel=id==='0'?hoje():addDia(S.diaRel||hoje(),Number(id));render()},juntarVer:()=>dlgRepetidas(),juntarManter:()=>confirmar('Juntar estes cadastros?','Os atendimentos das outras passam para a cliente escolhida e o cadastro repetido é removido. Não dá para desfazer.','Juntar',()=>juntarClientes(id,String(a.dataset.outras||'').split(',').filter(Boolean))),novoPacote:()=>formPacote(a.dataset.cliente),usarSessao:()=>{usarSessao(id).catch(x=>toast(falha(x),true))},encerrarPacote:()=>confirmar('Encerrar este pacote?','As sessões que sobraram deixam de poder ser usadas.','Encerrar',()=>encerrarPacote(id)),fidConfig:()=>formFid(),aniConfig:()=>formAniv(),fidResgatar:()=>confirmar('Resgatar o prêmio?','Isso registra que a cliente já recebeu o prêmio.','Resgatar',()=>resgatarPremio(id)),novaEspera:()=>formEspera(),esAvisada:()=>{esMarcar(id,'avisada').catch(x=>toast(falha(x),true))},esRemover:()=>confirmar('Remover da lista de espera?','A cliente deixa de aparecer na lista.','Remover',()=>esMarcar(id,'remover')),retDias:()=>{S.retDias=Number(id)||60;LS.set('salao_ret_dias',String(S.retDias));render()},retChamei:()=>{const c=retContatos();c[id]=hoje();LS.set('salao_ret_contato',JSON.stringify(c));setTimeout(render,50)},mais:()=>{S.lim[id]=(S.lim[id]||100)+200;render()},voltar:()=>{S.sel=null;render()},estAba:()=>{S.estAba=id;render()},novoProd:()=>formProd(),editProd:()=>formProd(id),delProd:()=>pedirDelProd(id),movProd:()=>formMov(id),histProd:()=>histProd(id),novaFicha:()=>formFicha(id),editFicha:()=>formFicha(null,id),delFicha:()=>pedirDelFicha(id),exportJson,exportCsv,exportXlsx,novaDesp:()=>formDesp(),editDesp:()=>formDesp(id),delDesp:()=>pedirDelDesp(id),fechar:()=>$('dlg').close(),
@@ -6083,7 +6144,7 @@ document.addEventListener('input',e=>{
   else if(['p-cont','p-preco','p-uso','p-perda'].includes(e.target.id))previaProd();
   else if(e.target.id==='f-qtd')previaFicha(false);
   else if(e.target.dataset&&e.target.dataset.cx!==undefined)caixaDifTela();
-  else if(['a-val','a-val2','a-prod','a-taxa'].includes(e.target.id)||(e.target.classList&&e.target.classList.contains('atx-xvi'))){if(e.target.id==='a-prod')e.target.dataset.auto='';atualizaParc()}
+  else if(['a-val','a-val2','a-prod','a-taxa'].includes(e.target.id)||(e.target.classList&&(e.target.classList.contains('atx-xvi')||e.target.classList.contains('atx-pvi')))){if(e.target.id==='a-prod')e.target.dataset.auto='';if(e.target.id==='a-taxa')e.target.dataset.man='1';atualizaParc()}
 });
 document.addEventListener('change',e=>{
   const t=e.target;
@@ -6101,7 +6162,8 @@ document.addEventListener('change',e=>{
   else if(t.classList&&t.classList.contains('com-pct'))salvarComissao(t.dataset.prof,t.value).catch(x=>toast(falha(x)));
   else if(t.id==='mesDesp'){S.mesDesp=t.value;S.lim.gasto=100;render()}
   else if(t.id==='a-pag'||t.id==='a-parc'||t.id==='a-pago')atualizaParc();
-  else if(t.id==='pk-r'||t.id==='pk-f'){const r=$('pk-r'),f=$('pk-f');if(r&&f){const rc=r.value==='0';$('pk-fw').hidden=rc;$('pk-pw').hidden=rc||f.value!=='Cartão de crédito';$('pk-dica').hidden=!rc}}
+  else if(t.id==='pk-r'||t.id==='pk-f'){const r=$('pk-r'),f=$('pk-f');if(r&&f){const rc=r.value==='0';$('pk-fw').hidden=rc;$('pk-pw').hidden=rc||f.value!=='Cartão de crédito';$('pk-dica').hidden=!rc;const dw=$('pk-dw'),di=$('pk-dias');if(dw&&di){dw.hidden=rc||!ehCartao(f.value);if(!di.dataset.t){const M=maqCfg();di.value=f.value==='Cartão de débito'?(M.auto?M.debDias:1):(M.auto?M.credDias:30)}}}}
+  else if(t.id==='pk-dias'){t.dataset.t='1'}
   else if(t.id==='nf-at'){const a=(S.nfAt||[]).find(x=>x.id===t.value);if(a){const c=cli(a.cliente_id);$('nf-nome').value=c?c.nome:'';$('nf-val').value=Number(a.valor)||'';$('nf-ds').value=[a.procedimento,a.procedimento2].filter(Boolean).join(' + ')}}
   else if(t.id==='a-cli'){const w=$('a-falta');if(w)w.textContent=avisoFaltas(t.value)}
   else if(t.id==='d-cat'||t.id==='cp-c'){const n=$(t.id==='d-cat'?'d-cn':'cp-cn');if(n){n.hidden=t.value!=='__nova';if(!n.hidden)n.focus()}}
@@ -6192,6 +6254,7 @@ $('dlg').addEventListener('submit',async e=>{
     else if(k==='exclsalao')await excluirSalao(dados.nome);
     else if(k==='plsalao'){try{await salvarNovoSalao(dados)}catch(x){if(x&&x.mantem)return;throw x}}
     else if(k==='meta'){await salvarMeta(din(dados.valor));toast('Meta salva.');render()}
+    else if(k==='maq'){await salvarMaquina(dados);$('dlg').close();toast('Maquininha salva.');render()}
     else if(k==='metaprof'){await salvarMetaProf(id,din(dados.valor));toast('Meta salva.');render()}
     else if(k==='confirmar'){try{await S.conf()}catch(x){if(x&&x.mantem)return;throw x}}
     $('dlg').close();
