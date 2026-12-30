@@ -5227,15 +5227,25 @@ function blocoSumidas(){
   return `<h2 style="margin-top:28px">Sem voltar há mais de ${dias} dias</h2><p class="muted">Clientes cujo último atendimento foi há mais de ${dias} dias e que não têm horário marcado. Mande uma mensagem de saudade.</p>${seg}`+
   (l.length?`<p class="muted num" style="margin-top:10px"><b>${pend.length}</b> para chamar${feitos.length?` · ${feitos.length} já chamada${feitos.length===1?'':'s'} nos últimos 14 dias`:''}${tm>0?` · se metade voltar, são cerca de <b>${brl(Math.round(pend.length*tm/2))}</b>`:''}</p><div class="list">`+pend.slice(0,100).map(x=>linha(x,false)).join('')+feitos.slice(0,50).map(x=>linha(x,true)).join('')+'</div>':'<div class="empty"><p>Nenhuma cliente sumida por esse período.</p></div>');
 }
-function metaMes(){const v=S.agCfg&&Number(S.agCfg.meta_mes);return v>0?v:(Number(LS.get('salao_meta','0'))||0)}
+function metaMes(m){
+  m=m||hoje().slice(0,7);const H=(S.agCfg&&S.agCfg.meta_hist)||{};
+  if(H[m]>0)return Number(H[m]);
+  const ant=Object.keys(H).filter(k=>k<=m&&H[k]>0).sort().pop();
+  if(ant)return Number(H[ant]);
+  const v=S.agCfg&&Number(S.agCfg.meta_mes);return v>0?v:(Number(LS.get('salao_meta','0'))||0)}
 async function salvarMeta(v){
   LS.set('salao_meta',String(v));
-  if(!S.legado&&!S.semAg&&NV('config')==='escrita'&&S.agCfg){const cfg=Object.assign({},S.agCfg);if(v>0)cfg.meta_mes=v;else delete cfg.meta_mes;await salvarAgCfg(cfg)}
+  if(!S.legado&&!S.semAg&&NV('config')==='escrita'&&S.agCfg){const cfg=Object.assign({},S.agCfg),mes=hoje().slice(0,7),H=Object.assign({},cfg.meta_hist||{});
+    H[mes]=v>0?v:0;
+    const ks=Object.keys(H).sort();while(ks.length>36)delete H[ks.shift()];
+    cfg.meta_hist=H;if(v>0)cfg.meta_mes=v;else delete cfg.meta_mes;await salvarAgCfg(cfg)}
 }
 function formMeta(){
   const m=metaMes();
-  abrir(`<h2>Meta do mês</h2><form data-form="meta"><p class="muted">Quanto você quer receber por mês. A meta vale para todos os aparelhos do salão.</p><label for="meta-v">Valor (R$)</label><input id="meta-v" name="valor" type="number" step="0.01" min="0" inputmode="decimal" value="${m||''}">
-  <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Salvar</button></div></form>`);
+  const h=hoje().slice(0,7),hist=[1,2,3,4,5,6].map(i=>addMes(h,-i)).map(x=>{const mt=metaMes(x),rc=S.atend.reduce((t,a)=>t+noMes(a,x),0)+vdMes(x).t;return {x,mt,rc}}).filter(o=>o.mt>0||o.rc>0);
+  const hh=hist.length?`<h3 style="margin-top:16px">Meses anteriores</h3><div class="list">${hist.map(o=>`<div class="item"><div class="grow"><span class="t">${esc(mesNome(o.x))}</span><div class="muted num">Recebido ${brl(o.rc)}${o.mt>0?' de '+brl(o.mt):' (sem meta)'}</div></div>${o.mt>0?`<span class="tag ${o.rc>=o.mt?'ok':''}">${Math.round(o.rc/o.mt*100)}%</span>`:''}</div>`).join('')}</div>`:'';
+  abrir(`<h2>Meta do mês</h2><form data-form="meta"><p class="muted">Quanto você quer receber em ${esc(mesNome(h))}. A meta fica guardada neste mês e continua nos próximos até você mudar. Os meses anteriores guardam a meta que valia na época.</p><label for="meta-v">Valor (R$)</label><input id="meta-v" name="valor" type="number" step="0.01" min="0" inputmode="decimal" value="${m||''}">
+  <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn">Salvar</button></div></form>${hh}`);
 }
 
 /* Listas grandes: mostra só as mais recentes e oferece "Mostrar mais" (os totais continuam somando tudo). */
@@ -5247,7 +5257,7 @@ const desp=a=>din(a.gastoProdutos)+din(a.taxaMaquina);
 const despTxt=a=>{const p=din(a.gastoProdutos),t=din(a.taxaMaquina);return p>0||t>0?`<div class="muted num">${p>0?'Produtos '+brl(p):''}${p>0&&t>0?' · ':''}${t>0?'Taxa da máquina '+brl(t):''}</div>`:''};
 function segRel(){
   const ab=S.relAba||'fat';
-  return `<div class="seg" role="group" aria-label="Tipo de relatório"><button class="btn sm ${ab==='fat'?'':'ghost'}" data-act="relAba" data-id="fat" aria-pressed="${ab==='fat'}">Faturamento</button><button class="btn sm ${ab==='desp'?'':'ghost'}" data-act="relAba" data-id="desp" aria-pressed="${ab==='desp'}">Despesas</button><button class="btn sm ${ab==='custos'?'':'ghost'}" data-act="relAba" data-id="custos" aria-pressed="${ab==='custos'}">Custos e margem</button><button class="btn sm ${ab==='dia'?'':'ghost'}" data-act="relAba" data-id="dia" aria-pressed="${ab==='dia'}">Fechamento do dia</button><button class="btn sm ${ab==='cartao'?'':'ghost'}" data-act="relAba" data-id="cartao" aria-pressed="${ab==='cartao'}">Cartões-presente</button><button class="btn sm ${ab==='serv'?'':'ghost'}" data-act="relAba" data-id="serv" aria-pressed="${ab==='serv'}">Serviços</button><button class="btn sm ${ab==='eq'?'':'ghost'}" data-act="relAba" data-id="eq" aria-pressed="${ab==='eq'}">Ponto de equilíbrio</button><button class="btn sm ${ab==='ind'?'':'ghost'}" data-act="relAba" data-id="ind" aria-pressed="${ab==='ind'}">Indicadores</button><button class="btn sm ${ab==='vagas'?'':'ghost'}" data-act="relAba" data-id="vagas" aria-pressed="${ab==='vagas'}">Horários vagos</button></div>`;
+  return `<div class="seg" role="group" aria-label="Tipo de relatório"><button class="btn sm ${ab==='fat'?'':'ghost'}" data-act="relAba" data-id="fat" aria-pressed="${ab==='fat'}">Faturamento</button><button class="btn sm ${ab==='desp'?'':'ghost'}" data-act="relAba" data-id="desp" aria-pressed="${ab==='desp'}">Despesas</button><button class="btn sm ${ab==='custos'?'':'ghost'}" data-act="relAba" data-id="custos" aria-pressed="${ab==='custos'}">Custos e margem</button><button class="btn sm ${ab==='dia'?'':'ghost'}" data-act="relAba" data-id="dia" aria-pressed="${ab==='dia'}">Fechamento do dia</button><button class="btn sm ${ab==='cartao'?'':'ghost'}" data-act="relAba" data-id="cartao" aria-pressed="${ab==='cartao'}">Cartões-presente</button><button class="btn sm ${ab==='serv'?'':'ghost'}" data-act="relAba" data-id="serv" aria-pressed="${ab==='serv'}">Serviços</button><button class="btn sm ${ab==='eq'?'':'ghost'}" data-act="relAba" data-id="eq" aria-pressed="${ab==='eq'}">Ponto de equilíbrio</button><button class="btn sm ${ab==='ind'?'':'ghost'}" data-act="relAba" data-id="ind" aria-pressed="${ab==='ind'}">Indicadores</button><button class="btn sm ${ab==='vagas'?'':'ghost'}" data-act="relAba" data-id="vagas" aria-pressed="${ab==='vagas'}">Horários vagos</button><button class="btn sm ${ab==='prev'?'':'ghost'}" data-act="relAba" data-id="prev" aria-pressed="${ab==='prev'}">Cartão a receber</button></div>`;
 }
 function relCustos(m,F){
   const mp=new Map();
@@ -5430,11 +5440,21 @@ function relDia(){
   (cx.some(e=>e.a.data!==d)?`<h3>Recebido hoje de atendimentos de outros dias</h3><div class="list">${cx.filter(e=>e.a.data!==d).map(itemCx).join('')}</div><p class="muted" style="font-size:13px">Cartão entra no caixa na data em que a maquininha libera o valor.</p>`:'')+
   `<h3>Despesas</h3>`+(contas.length||custos>0?'<div class="list">'+contas.map(g=>`<div class="item"><div class="grow"><div class="t">${esc(g.descricao||g.categoria)}</div><div class="muted">${esc(g.categoria)}</div></div><div class="side-val">${brl(g.valor)}</div></div>`).join('')+(custos>0?`<div class="item"><div class="grow"><div class="t">Produtos e taxa da máquina dos atendimentos</div></div><div class="side-val">${brl(custos)}</div></div>`:'')+'</div>':'<p class="muted">Nenhuma despesa neste dia.</p>');
 }
+function relPrev(){
+  const h=hoje(),fim=addDia(h,30),E=entradasCx().filter(e=>ehCartao(e.forma)&&e.dia>=h&&e.dia<=fim),mp=new Map();
+  E.forEach(e=>{const o=mp.get(e.dia)||{v:0,n:0};o.v+=e.valor;o.n++;mp.set(e.dia,o)});
+  const dias=[...mp.keys()].sort(),tot=E.reduce((s,e)=>s+e.valor,0),sem=[0,1,2,3].map(i=>{const a=addDia(h,i*7),b=addDia(h,i*7+6);return {a,b,v:E.filter(e=>e.dia>=a&&e.dia<=b).reduce((s,e)=>s+e.valor,0)}});
+  const hist=S.atend.filter(a=>!inativo(a)&&partesPag(a).some(p=>p.dias>0)).length;
+  return segRel()+`<p class="muted" style="max-width:680px">O que a maquininha ainda vai liberar nos próximos 30 dias, pela data de liberação de cada atendimento. O valor entra inteiro, sem dividir pelas parcelas.</p>
+  <div class="stats"><div class="stat"><b>${brl(tot)}</b><span>a receber em 30 dias</span></div>${sem.map((x,i)=>`<div class="stat"><b>${brl(x.v)}</b><span>${i===0?'próximos 7 dias':'de '+fd(x.a)+' a '+fd(x.b)}</span></div>`).join('')}</div>`+
+  (dias.length?'<div class="list">'+dias.map(d=>`<div class="item"><div class="grow"><span class="t">${fd(d)}${d===h?' <span class="tag ok">hoje</span>':''}</span><div class="muted num">${mp.get(d).n} ${mp.get(d).n===1?'pagamento':'pagamentos'} no cartão</div></div><div class="side num"><b>${brl(mp.get(d).v)}</b></div></div>`).join('')+'</div>':`<div class="empty"><p>Nenhum cartão a receber nos próximos 30 dias.${hist?'':' Informe os dias para receber nos atendimentos pagos no cartão.'}</p></div>`);
+}
 function telaRel(){
   if(S.relAba==='dia')return relDia();
   if(S.relAba==='cartao')return segRel()+telaCartoes();
   if(S.relAba==='ind')return relInd();
   if(S.relAba==='vagas')return relVagas();
+  if(S.relAba==='prev')return relPrev();
   const atual=hoje().slice(0,7),m=S.mesRel;
   const meses=[...new Set([atual,...mesesDe(),...mesesGastos(),...(S.vendas||[]).map(v=>String(v.data).slice(0,7))])].filter(Boolean).sort().reverse();
   const L=(m?S.atend.filter(a=>plano(a).some(p=>p.mes===m)):S.atend).map(a=>({a,v:m?noMes(a,m):(Number(a.valor)||0)}));
@@ -5453,7 +5473,7 @@ function telaRel(){
   <div class="stats"><div class="stat"><b>${feitos.length}</b><span>atendimentos</span></div><div class="stat"><b>${nCli}</b><span>clientes atendidas</span></div><div class="stat"><b>${brl(feitos.length?soma(feitos)/feitos.length:0)}</b><span>ticket médio</span></div></div>`+
   (parc?`<p class="muted" style="font-size:13px;margin:0 0 4px">Cartão: o valor entra inteiro no mês em que a maquininha libera (data do atendimento + dias informados), sem dividir pelas parcelas.</p>`:'')+
   graficos(m,L)+bloco('Clientes que mais gastaram',L.map(x=>({a:{cliente:(cli(x.a.clienteId)||{}).nome||'(cliente removida)'},v:x.v})),'cliente',10)+bloco('Por procedimento',L,'procTxt')+blocoComissao(m,L)+bloco('Por forma de pagamento',L,'pagamento')+blocoTaxa(m)+
-  `<h3>Aniversariantes do mês</h3>`+(aniv.length?'<div class="list">'+aniv.map(c=>`<div class="item"><div class="grow"><span class="t">${esc(c.nome)}</span> <span class="tag">${esc(String(c.nascimento).slice(8))}/${mm}</span></div>${c.telefone?`<a class="wa" href="${zap(c.telefone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>`).join('')+'</div>':'<p class="muted">Nenhuma aniversariante neste mês.</p>');
+  `<h3>Aniversariantes do mês</h3>`+(aniv.length?'<div class="list">'+aniv.map(c=>`<div class="item"><div class="grow"><span class="t">${esc(c.nome)}</span> <span class="tag">${esc(String(c.nascimento).slice(8))}/${mm}</span></div>${telOk(c)?`<a class="wa" href="${esc(linkZap(c,msgAniv(c)))}" target="_blank" rel="noopener">Parabéns no WhatsApp</a>`:''}</div>`).join('')+'</div>':'<p class="muted">Nenhuma aniversariante neste mês.</p>');
 }
 
 /* ---------- Agenda no celular (link de calendário) ---------- */
