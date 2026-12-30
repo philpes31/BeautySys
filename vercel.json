@@ -25,6 +25,10 @@
   ],
   "rewrites": [
     {
+      "source": "/para/:slug",
+      "destination": "/para/:slug.html"
+    },
+    {
       "source": "/api/atend-webhook",
       "destination": "/api/x?a=atend-webhook"
     },
