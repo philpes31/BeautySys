@@ -744,6 +744,7 @@ async function recarregar(){
         let wp=null;try{const r5=await sb.rpc('meu_whatsapp');if(!r5.error&&r5.data)wp=r5.data}catch(_){}
         try{const r6=await sb.rpc('whatsapp_geral_ligado');S.waGeral=r6.error?undefined:!!r6.data}catch(_){S.waGeral=undefined}
         try{const r7=await sb.rpc('nf_status');S.nf=r7.error?null:r7.data}catch(_){S.nf=null}
+        try{const rd=await sb.rpc('dominio_status');S.domOk=rd.error?false:rd.data===true}catch(_){S.domOk=false}
         return Object.assign({},x,{agenda_config:x.agenda_config||{},_wa:wa,_mp:mpc,_gw:gw||(mpc?'mercadopago':''),_uso:uso,_wp:wp})}catch(_){S.semAg=true;return null}})(),
       S.legado?Promise.resolve([]):todos('vales').catch(()=>[]),
       S.legado?Promise.resolve([]):todos('cartoes_presente').catch(()=>{semC=true;return []}),
@@ -780,7 +781,7 @@ async function iniciar(){
   try{S.canal=sb.channel('salao-mudancas').on('postgres_changes',{event:'*',schema:'public'},agendar).subscribe()}catch(_){}
 }
 function parar(){
-  S.iniciado=false;S.waGeral=undefined;S.nf=null;S.nfNotas=undefined;S.coms=undefined;S.mfaPed=false;S.mfaInfo=undefined;S.hist=undefined;S.got=false;S.push=null;S.anams=[];S.fotos=null;S.fotosUrl=null;S.fotosTs=null;S.semFotos=false;S.emCfg=undefined;S.clube=undefined;S.caixaDias=undefined;S.cxEsp=null;S.galeria=undefined;S.satisf=undefined;S.etqFiltro='';S.indic=undefined;S.contas=[];S.promos=[];S.cb={ativo:false,pct:5,desde:''};S.pvs=[];S.forns=[];S.semForn=false;S.vendas=[];S.clientes=[];S.atend=[];S.atendTodos=[];S.gastos=[];S.produtos=[];S.fichas=[];S.movs=[];S.sig='';S.sel=null;S.erro='';S.ctx=null;S.ctxPronto=false;S.ctxErro=false;S.suspenso=false;S.msgs=null;S.com=null;S.semCom=false;S.bloq=[];S.agCfg={};S.onl={slug:'',on:false,wa:null,mp:null};S.semOnline=false;S.pedidos=[];S.semBloq=false;S.semAg=false;S.semDur=false;S.semProc2=false;
+  S.iniciado=false;S.waGeral=undefined;S.domOk=false;S.nf=null;S.nfNotas=undefined;S.coms=undefined;S.mfaPed=false;S.mfaInfo=undefined;S.hist=undefined;S.got=false;S.push=null;S.anams=[];S.fotos=null;S.fotosUrl=null;S.fotosTs=null;S.semFotos=false;S.emCfg=undefined;S.clube=undefined;S.caixaDias=undefined;S.cxEsp=null;S.galeria=undefined;S.satisf=undefined;S.etqFiltro='';S.indic=undefined;S.contas=[];S.promos=[];S.cb={ativo:false,pct:5,desde:''};S.pvs=[];S.forns=[];S.semForn=false;S.vendas=[];S.clientes=[];S.atend=[];S.atendTodos=[];S.gastos=[];S.produtos=[];S.fichas=[];S.movs=[];S.sig='';S.sel=null;S.erro='';S.ctx=null;S.ctxPronto=false;S.ctxErro=false;S.suspenso=false;S.msgs=null;S.com=null;S.semCom=false;S.bloq=[];S.agCfg={};S.onl={slug:'',on:false,wa:null,mp:null};S.semOnline=false;S.pedidos=[];S.semBloq=false;S.semAg=false;S.semDur=false;S.semProc2=false;
   if(S.canal&&sb){try{sb.removeChannel(S.canal)}catch(_){}}
   S.canal=null;
 }
@@ -2178,7 +2179,8 @@ async function carregarPlataforma(){
     const e=[i,sl,cr,pl,pg,lg].find(x=>x.error);if(e)throw e.error;
     S.pl=Object.assign(S.pl,{ok:true,erro:false,ind:i.data,saloes:sl.data||[],cresc:cr.data||[],planos:pl.data||[],pags:pg.data||[],logs:lg.data||[]});
   }catch(_){S.pl.erro=true;S.pl.ok=true}
-  try{const [al,cb,cp]=await Promise.all([sb.rpc('plataforma_alertas'),sb.rpc('plataforma_ler_cobranca'),sb.rpc('plataforma_cupons')]);S.pl.alertas=al.error?null:(al.data||[]);S.pl.cob=cb.error?null:cb.data;S.pl.cupons=cp.error?null:(cp.data||[]);try{const wg=await sb.rpc('whatsapp_geral_ligado');S.pl.wg=wg.error?undefined:!!wg.data;if(S.pl.wg!==undefined)S.waGeral=S.pl.wg}catch(_){S.pl.wg=undefined}try{const ng=await sb.rpc('nota_fiscal_geral_ligado');S.pl.nfg=ng.error?undefined:!!ng.data;const nl=await sb.rpc('plataforma_nf_saloes');S.pl.nfl=nl.error?[]:(nl.data||[]).map(x=>x.tenant_id)}catch(_){S.pl.nfg=undefined}}catch(_){S.pl.alertas=null;S.pl.cob=null;S.pl.cupons=null}
+  try{const [al,cb,cp]=await Promise.all([sb.rpc('plataforma_alertas'),sb.rpc('plataforma_ler_cobranca'),sb.rpc('plataforma_cupons')]);S.pl.alertas=al.error?null:(al.data||[]);S.pl.cob=cb.error?null:cb.data;S.pl.cupons=cp.error?null:(cp.data||[]);try{const wg=await sb.rpc('whatsapp_geral_ligado');S.pl.wg=wg.error?undefined:!!wg.data;if(S.pl.wg!==undefined)S.waGeral=S.pl.wg}catch(_){S.pl.wg=undefined}try{const dl=await sb.rpc('plataforma_dominio_saloes');S.pl.dom=dl.error?undefined:(dl.data||[])}catch(_){S.pl.dom=undefined}
+  try{const ng=await sb.rpc('nota_fiscal_geral_ligado');S.pl.nfg=ng.error?undefined:!!ng.data;const nl=await sb.rpc('plataforma_nf_saloes');S.pl.nfl=nl.error?[]:(nl.data||[]).map(x=>x.tenant_id)}catch(_){S.pl.nfg=undefined}}catch(_){S.pl.alertas=null;S.pl.cob=null;S.pl.cupons=null}
   if(S.view==='plataforma')render();
 }
 function headPlataforma(){return `<div class="page-head"><div><h1>Plataforma</h1><p class="muted">Salões, assinaturas e pagamentos do Agendio</p></div></div>`}
@@ -2254,7 +2256,7 @@ function plPainel(){
   return `<div class="stats">${k(i.saloes||0,'salões cadastrados')}${k(i.ativos||0,'assinantes ativos')}${k(i.em_teste||0,'em período de teste')}${k(i.vencidos||0,'assinaturas vencidas')}</div>
   <div class="stats">${k(i.cancelados||0,'canceladas')}${k(i.bloqueados||0,'bloqueadas')}${k(brl(i.mrr||0),'receita mensal (MRR)')}${k(brl(i.arr||0),'receita anual (ARR)')}</div>
   <div class="row-actions" style="margin:6px 0 16px"><button class="btn ghost" data-act="plSituacoes">Atualizar situações</button><button class="btn ghost" data-act="plCobrancas">Gerar cobranças</button><button class="btn" data-act="plNovoSalao">Cadastrar salão</button></div>
-  ${plWaGeral()}${plNotaFiscal()}${plAlertas()}${plPedidos()}
+  ${plWaGeral()}${plNotaFiscal()}${plDominio()}${plAlertas()}${plPedidos()}
   ${plDiag()}
   <p class="muted" style="font-size:13px">MRR soma o valor do plano dos salões com assinatura ativa. "Atualizar situações" marca como vencidos os salões com data passada. "Gerar cobranças" cria a mensalidade de cada salão ativo que não tem cobrança em aberto.</p>${g}`;
 }
@@ -4573,7 +4575,7 @@ function blocoNotaFiscal(){
   ${pode?`<div class="row-actions"><button class="btn${n.ativo?' ghost':''}" data-act="nfAtivo">${n.ativo?'Desligar a nota fiscal':'Ligar a nota fiscal'}</button></div>`:'<p class="muted">Só quem administra o financeiro pode ligar ou desligar.</p>'}</div>`;
 }
 function blocoDominio(){
-  if(S.legado||S.semAg||!S.agCfg||NV('config')!=='escrita'||!S.onl||!S.onl.slug)return '';
+  if(S.legado||S.semAg||!S.agCfg||!S.domOk||NV('config')!=='escrita'||!S.onl||!S.onl.slug)return '';
   const d=(S.agCfg.dominio&&S.agCfg.dominio.nome)||'';
   return `<div class="panel" style="margin-bottom:14px;max-width:640px"><b>Endereço próprio (domínio)</b>
   <p class="muted" style="margin:4px 0 8px">${d?`Pedido registrado: <b>${esc(d)}</b>. O Agendio ativa o endereço depois que o DNS estiver configurado. Enquanto isso, o seu link continua funcionando.`:'Quer que a cliente agende em um endereço seu, como agenda.seusalao.com.br? Peça aqui. Hoje o seu link é agendio.tec.br/a/'+esc(S.onl.slug)+'.'}</p>
@@ -4641,6 +4643,18 @@ async function salvarNfGeral(){
   const ativo=!S.pl.nfg;
   const go=async()=>{const r=await sb.rpc('plataforma_nota_fiscal_definir',{p_ativo:ativo});if(r.error)throw erroUi(falha(r.error));S.pl.nfg=ativo;toast(ativo?'Nota fiscal ligada.':'Nota fiscal desligada.');render()};
   if(ativo)confirmar('Ligar a nota fiscal?','Os salões cujo plano inclui nota fiscal passam a ver a aba e podem emitir notas.','Ligar',go);else await go().catch(e=>toast(e.message||falha(e),true));
+}
+function plDominio(){
+  const L=S.pl.dom;
+  if(L===undefined)return `<div class="panel" style="margin-bottom:14px"><b>Endereço próprio (domínio)</b><p class="muted" style="margin:4px 0 0">Ainda não disponível. Aplique a migração 92 no Supabase e recarregue.</p></div>`;
+  const n=L.filter(x=>x.liberado).length;
+  return `<div class="panel" style="margin-bottom:14px"><b>Endereço próprio (domínio)</b>
+  <p class="muted" style="margin:4px 0 8px;max-width:640px">Só os salões marcados aqui veem a opção de pedir um endereço próprio. Quem tem pedido aparece com o endereço desejado. Depois de adicionar o domínio na Vercel, o salão já pode usar.</p>
+  <details${L.some(x=>x.dominio&&!x.liberado)||n?' open':''}><summary>Salões liberados (${n} de ${L.length})</summary><div class="list" style="max-height:280px;overflow:auto">${L.map(x=>`<label class="chk" style="padding:6px 0"><input type="checkbox" data-act="plDomSalao" data-id="${esc(x.tenant_id)}" data-on="${x.liberado?'1':'0'}" ${x.liberado?'checked':''}> ${esc(x.nome)}${x.dominio?` <span class="tag${x.liberado?' ok':''}">pediu: ${esc(x.dominio)}</span>`:''}</label>`).join('')||'<p class="muted">Nenhum salão.</p>'}</div></details></div>`;
+}
+async function plDomSalao(id,on){
+  const r=await sb.rpc('plataforma_dominio_salao',{p_tenant:id,p_liberado:on});if(r.error)throw erroUi(falha(r.error));
+  S.pl.dom=(S.pl.dom||[]).map(x=>x.tenant_id===id?Object.assign({},x,{liberado:on}):x);toast(on?'Endereço próprio liberado para este salão.':'Endereço próprio desligado para este salão.');render();
 }
 async function plNfSalao(id,on){
   const r=await sb.rpc('plataforma_nf_salao',{p_tenant:id,p_liberada:on});if(r.error)throw erroUi(falha(r.error));
@@ -6146,7 +6160,7 @@ document.addEventListener('click',e=>{
     pedePlano:()=>{const p=(S.assin&&S.assin.planos||[]).find(x=>x.id===id);if(!p)return;confirmar('Pedir o plano '+p.nome+'?','Avisamos a equipe do Agendio, que conclui a troca e envia a cobrança.','Pedir plano',async()=>{const r=await sb.rpc('solicitar_plano',{p_plano:id,p_msg:''});if(r.error)throw r.error;toast('Pedido enviado.')})},
     insVar:()=>{const t=$('mg-'+id);if(!t)return;const v='{'+a.dataset.v+'}',i=t.selectionStart??t.value.length,f=t.selectionEnd??i;t.value=t.value.slice(0,i)+v+t.value.slice(f);t.focus();t.selectionStart=t.selectionEnd=i+v.length;t.dispatchEvent(new Event('input',{bubbles:true}))},
     padraoMsg:()=>{const t=$('mg-'+id);if(!t)return;t.value=MSG_DEF[id].d;t.dispatchEvent(new Event('input',{bubbles:true}))},
-    plWaGeral:()=>salvarWaGeral(),plNfUso:()=>nfUsoCarrega(),plNfCobrar:()=>confirmar('Gerar a cobrança das notas extras?','Cria uma cobrança para cada salão que passou das notas incluídas no mês passado. Quem já tem cobrança desse mês não recebe outra.','Gerar',async()=>{const r=await sb.rpc('plataforma_cobrar_notas');if(r.error)throw erroUi(falha(r.error));toast(r.data?r.data+(r.data===1?' cobrança gerada.':' cobranças geradas.'):'Nenhuma cobrança nova.');await carregarPlataforma()}),nfAtivo:()=>nfAtivo().catch(x=>toast(x.message||falha(x),true)),plNfGeral:()=>salvarNfGeral().catch(x=>toast(falha(x),true)),plNfSalao:()=>plNfSalao(id,a.dataset.on!=='1').catch(x=>toast(falha(x),true)),nfCfg:()=>formNfCfg(),nfAtivar:()=>nfAtivar().catch(x=>toast(falha(x),true)),nfTokenSai:()=>confirmar('Remover a chave?','Você não conseguirá emitir notas até conectar de novo.','Remover',async()=>{await nfApi('nf-conectar',{remover:true});$('dlg').close();S.nfNotas=undefined;render();toast('Chave removida.')}),nfToken:()=>formNfToken(),nfEmitir:()=>formNfEmitir(),nfConsulta:()=>nfConsulta(id).catch(x=>toast(falha(x),true)),nfCancela:()=>formNfCancela(id),nfRecarrega:()=>{S.nfNotas=undefined;render()},plAba:()=>{S.pl.aba=id;S.pl.lim=60;render();if(id==='suporte')carregarChamadosPl();if(id==='metricas'&&!S.pl.met)carregarMetricas();if(id==='site'&&!S.pl.site)carregarSite()},chNovo:()=>formChamado(),plDiag:()=>rodarDiag(),plEmailTeste:()=>enviarEmailTeste(),plMet:()=>carregarMetricas(true),chAbrir:()=>chAbrir(id,a.dataset.adm==='1'),chEnviar:()=>chEnviar(!!a.dataset.resolver),chFechar:()=>$('dlg').close(),ajRecarrega:()=>{S.aj.ok=false;render();carregarAjuda()},plRecarrega:()=>{S.pl.ok=false;render();carregarPlataforma()},
+    plWaGeral:()=>salvarWaGeral(),plNfUso:()=>nfUsoCarrega(),plNfCobrar:()=>confirmar('Gerar a cobrança das notas extras?','Cria uma cobrança para cada salão que passou das notas incluídas no mês passado. Quem já tem cobrança desse mês não recebe outra.','Gerar',async()=>{const r=await sb.rpc('plataforma_cobrar_notas');if(r.error)throw erroUi(falha(r.error));toast(r.data?r.data+(r.data===1?' cobrança gerada.':' cobranças geradas.'):'Nenhuma cobrança nova.');await carregarPlataforma()}),nfAtivo:()=>nfAtivo().catch(x=>toast(x.message||falha(x),true)),plNfGeral:()=>salvarNfGeral().catch(x=>toast(falha(x),true)),plDomSalao:()=>plDomSalao(id,a.dataset.on!=='1').catch(x=>toast(falha(x),true)),plNfSalao:()=>plNfSalao(id,a.dataset.on!=='1').catch(x=>toast(falha(x),true)),nfCfg:()=>formNfCfg(),nfAtivar:()=>nfAtivar().catch(x=>toast(falha(x),true)),nfTokenSai:()=>confirmar('Remover a chave?','Você não conseguirá emitir notas até conectar de novo.','Remover',async()=>{await nfApi('nf-conectar',{remover:true});$('dlg').close();S.nfNotas=undefined;render();toast('Chave removida.')}),nfToken:()=>formNfToken(),nfEmitir:()=>formNfEmitir(),nfConsulta:()=>nfConsulta(id).catch(x=>toast(falha(x),true)),nfCancela:()=>formNfCancela(id),nfRecarrega:()=>{S.nfNotas=undefined;render()},plAba:()=>{S.pl.aba=id;S.pl.lim=60;render();if(id==='suporte')carregarChamadosPl();if(id==='metricas'&&!S.pl.met)carregarMetricas();if(id==='site'&&!S.pl.site)carregarSite()},chNovo:()=>formChamado(),plDiag:()=>rodarDiag(),plEmailTeste:()=>enviarEmailTeste(),plMet:()=>carregarMetricas(true),chAbrir:()=>chAbrir(id,a.dataset.adm==='1'),chEnviar:()=>chEnviar(!!a.dataset.resolver),chFechar:()=>$('dlg').close(),ajRecarrega:()=>{S.aj.ok=false;render();carregarAjuda()},plRecarrega:()=>{S.pl.ok=false;render();carregarPlataforma()},
     plSalao:()=>detSalao(id),plNovoSalao:()=>formNovoSalao(),
     plSetPlano:()=>plRpc('plataforma_definir_plano',{p_tenant:id,p_plano:$('pd-plano').value},'Plano alterado.',id),
     plSetStatus:()=>plRpc('plataforma_definir_status',{p_tenant:id,p_status:$('pd-st').value,p_motivo:$('pd-mot').value.trim()},'Situação atualizada.',id),
